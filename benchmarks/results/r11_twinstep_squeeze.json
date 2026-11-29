@@ -1,0 +1,128 @@
+{
+  "schema_version": "twinstep-r11-squeeze/v1",
+  "round": "R11",
+  "repo": "twinstep",
+  "total_benchmark_wall_seconds": 291.1,
+  "hardware": {
+    "hostname": "win",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python_version": "3.13.13",
+    "pytorch_version": "2.15.0+cpu",
+    "cuda_available": false,
+    "device": "cpu",
+    "cpu_threads": 8
+  },
+  "symbolic_twin_verifier": {
+    "candidate_counts": {
+      "error_detection_protocols": 2450,
+      "multi_error_protocols": 120,
+      "ordering_protocols": 80,
+      "batch_size": 256,
+      "compiled_vocab_sizes": {
+        "unique_reagents": 173,
+        "unique_wells": 115,
+        "unique_plates": 1,
+        "max_steps": 142
+      }
+    },
+    "parity": {
+      "rule_verdict_label_parity_pct": 100.0,
+      "step_index_parity_pct": 100.0,
+      "exact_dict_and_reason_parity_pct": 100.0,
+      "precompiled_batch_parity_pct": 100.0,
+      "vectorized_simd_batch_parity_pct": 100.0,
+      "multi_error_exact_parity_pct": 100.0,
+      "ordering_exact_parity_pct": 100.0
+    },
+    "error_detection": {
+      "before_baseline_stateless": {
+        "total_ms": 3909.6,
+        "ms_per_batch": 390.96,
+        "protocols_per_sec": 626.7
+      },
+      "after_fast_twin_cold_compile_and_verify": {
+        "total_ms": 395.51,
+        "ms_per_batch": 39.551,
+        "protocols_per_sec": 6194.6,
+        "speedup_vs_before": 9.89
+      },
+      "after_fast_twin_precompiled_integer_slots": {
+        "total_ms": 90.52,
+        "ms_per_batch": 9.052,
+        "protocols_per_sec": 27066.1,
+        "speedup_vs_before": 43.19
+      },
+      "after_fast_twin_precompiled_vectorized_simd": {
+        "total_ms": 103.04,
+        "ms_per_batch": 10.304,
+        "protocols_per_sec": 23777.4,
+        "speedup_vs_before": 37.94
+      }
+    },
+    "multi_error_detection": {
+      "before_protocols_per_sec": 4035.5,
+      "after_protocols_per_sec": 14245.4,
+      "before_total_ms": 29.74,
+      "after_total_ms": 8.42,
+      "speedup_vs_before": 3.53
+    },
+    "topological_ordering": {
+      "before_protocols_per_sec": 23.3,
+      "after_protocols_per_sec": 179.5,
+      "before_total_ms": 3426.67,
+      "after_total_ms": 445.61,
+      "speedup_vs_before": 7.69
+    }
+  },
+  "neural_sequence_verifier": {
+    "model_config": {
+      "architecture": "ProtocolSequenceTransformerVerifier",
+      "d_model": 160,
+      "n_heads": 4,
+      "n_layers": 4,
+      "d_ff": 384,
+      "pack_seq_len": 1024,
+      "batch_size": 32,
+      "eval_protocols": 352,
+      "num_batches": 11
+    },
+    "token_efficiency": {
+      "real_tokens": 71455,
+      "unsorted_dynamic_allocated_tokens": 164576,
+      "length_sorted_dynamic_allocated_tokens": 89312,
+      "unsorted_padding_waste_pct": 56.58,
+      "length_sorted_padding_waste_pct": 19.99
+    },
+    "parity": {
+      "verdict_and_step_index_parity_pct": 100.0,
+      "max_abs_cls_logit_diff": 2.384e-07,
+      "max_abs_loc_logit_diff": 1.431e-06
+    },
+    "end_to_end_inference": {
+      "before_eager_global_pad_no_grad": {
+        "total_ms": 29760.17,
+        "ms_per_batch": 2705.47,
+        "protocols_per_sec": 11.8
+      },
+      "before_eager_unsorted_dynamic_no_grad": {
+        "total_ms": 11496.11,
+        "ms_per_batch": 1045.1,
+        "protocols_per_sec": 30.6
+      },
+      "after_sdpa_length_sorted_inference_mode": {
+        "total_ms": 2466.06,
+        "ms_per_batch": 224.19,
+        "protocols_per_sec": 142.7,
+        "speedup_vs_unsorted_dynamic": 4.66,
+        "speedup_vs_global_pad": 12.07
+      }
+    },
+    "pure_forward_pass": {
+      "before_eager_unsorted_ms_per_batch": 867.16,
+      "after_sdpa_sorted_ms_per_batch": 186.55,
+      "before_protocols_per_sec": 36.9,
+      "after_protocols_per_sec": 171.5,
+      "speedup_vs_before": 4.65
+    }
+  }
+}
