@@ -238,7 +238,11 @@ def _sanitize_slug(raw: str) -> str:
 
 
 def _sentences_to_steps(
-    protocol_id: str, sentences: Sequence[str], split: str = "test"
+    protocol_id: str,
+    sentences: Sequence[str],
+    split: str = "test",
+    *,
+    max_steps: int = 14,
 ) -> Protocol:
     """Lower ordered wet-lab step sentences into a validated multi-step ``Protocol``."""
     steps: list[Step] = []
@@ -402,7 +406,7 @@ def _sentences_to_steps(
             stage_fills += 1
             stage_mixed = False
 
-        if len(steps) >= 14:
+        if len(steps) >= max_steps:
             break
 
     if not well_filled:
@@ -426,6 +430,7 @@ def parse_wlp_brat_protocol(
     ann_text: str,
     *,
     split: str = "test",
+    max_steps: int = 14,
 ) -> Protocol:
     """Parse a WLP BRAT standoff pair (``.txt`` + ``.ann``) into a ``twinstep.Protocol``."""
     action_offsets: list[tuple[int, str]] = []
@@ -446,10 +451,15 @@ def parse_wlp_brat_protocol(
     sentences = [ln.strip() for ln in txt_text.splitlines() if ln.strip()]
     if action_offsets and not sentences:
         sentences = [verb for _, verb in sorted(action_offsets)]
-    return _sentences_to_steps(f"wlp_{protocol_id}", sentences, split=split)
+    return _sentences_to_steps(f"wlp_{protocol_id}", sentences, split=split, max_steps=max_steps)
 
 
-def parse_bioprot_json(data: dict[str, Any], *, split: str = "test") -> Protocol:
+def parse_bioprot_json(
+    data: dict[str, Any],
+    *,
+    split: str = "test",
+    max_steps: int = 14,
+) -> Protocol:
     """Parse a BioPlanner ``BioProt`` JSON document into a ``twinstep.Protocol``."""
     verify_dataset_governance("bioplanner", for_training=(split == "train"))
     pid = f"bioprot_{data.get('id', 'unknown')}"
@@ -460,7 +470,7 @@ def parse_bioprot_json(data: dict[str, Any], *, split: str = "test") -> Protocol
         lines = [str(item) for item in raw_steps]
     else:
         lines = [str(data.get("original description") or "")]
-    return _sentences_to_steps(pid, lines, split=split)
+    return _sentences_to_steps(pid, lines, split=split, max_steps=max_steps)
 
 
 def parse_opentrons_json_protocol(
@@ -468,12 +478,14 @@ def parse_opentrons_json_protocol(
     protocol_id: str = "opentrons_protocol",
     *,
     split: str = "test",
+    max_steps: int | None = None,
 ) -> Protocol:
     """Parse an Opentrons JSON v6-v8 command fixture or Protocol Library build into ``Protocol``."""
     # Support Opentrons/Protocols protoBuild JSON (`content` Python API v2 source).
     if "commands" not in data and isinstance(data.get("content"), str):
         lines = [ln.strip() for ln in str(data["content"]).splitlines() if ln.strip()]
-        return _sentences_to_steps(f"ot_lib_{protocol_id}", lines, split=split)
+        cap = 14 if max_steps is None else max_steps
+        return _sentences_to_steps(f"ot_lib_{protocol_id}", lines, split=split, max_steps=cap)
 
     commands = data.get("commands")
     if not isinstance(commands, list):

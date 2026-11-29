@@ -30,8 +30,8 @@ Full code-level architecture, dependency/injector rules, benchmark tables, and h
 - **Object**: Deterministic, stdlib-only twin generator, reference-blind rule checker, zero-leakage graph-feature fault localizer, and evaluator for liquid-handling protocol **error detection**, **compound multi-fault localization**, **error repair**, and **step ordering**.
 - **Data**: Validated 5-step JSON/YAML schema (`transfer`, `mix`, `incubate`, `wash`, `read`) supporting 96- and 384-well plates (`A1..P24` and zero-padded `A01..P24`), 7 validated optical/imaging read modes, and **24 MIT-licensed bundled protocols** partitioned whole-protocol into **8 `train`**, **4 `val`**, and **12 held-out `test`** assays, plus adapters for 4 public wet-lab corpora (`wlp`, `bioprobench`, `bioplanner`, `opentrons`).
 - **Model**: Cached transitive-reduced well liquid-flow (RAW + WAR) + plate-barrier dependency DAG (`twinstep.dependencies`), 6 seeded single/multi-fault injectors (`swap_order`, `wrong_volume`, `wrong_unit`, `missing_step`, `wrong_temperature`, `wrong_time`), a per-well dataflow rule checker + DAG topological ordering baseline (`twinstep.baseline`), and a 26-feature relational/bipartite-symmetry multinomial logistic fault localizer (`twinstep.learned_verifier`).
-- **Post-Training Exports & Scope**: Exports `raw`, `dpo`, `mpo`, `gdpo`, `sft`, and `rlvr` JSONL datasets with explicit allowed-label lists and `0`-based `step_index` instructions. `twinstep` contains no GPU training loop and measures no GPU throughput; evaluating whether exported preference pairs improve neural LLM weights requires an external GPU post-training run (e.g. in [`labbench-posttrain`](https://github.com/yaniguan/labbench-posttrain)).
-- **History**: Initial release `8a17ea1` (`0.1.0`, 29 tests) -> `d598c32` (twin deduplication & wash-cycle rules) -> WAR dependencies, multi-fault/repair evaluation, `stepbot`/`labfill` converters, `TwinStepLean` proofs -> multi-stage well-flow rules, 24-protocol `train`/`val`/`test` split isolation, ProcessBench balanced scoring, 4 public protocol corpora, and zero-leakage learned fault localizer (`96` tests).
+- **Post-Training Exports & Optional Neural Packing Study**: Exports `raw`, `dpo`, `mpo`, `gdpo`, `sft`, and `rlvr` JSONL datasets with explicit allowed-label lists and `0`-based `step_index` instructions. Core `twinstep` remains pure-stdlib (`dependencies = []`) on CPU, while optional `twinstep.neural_packing_study` (`pip install -e ".[neural]"`) + `benchmarks/run_protocol_packing_vs_padding.py` benchmarks a PyTorch GPU Protocol Sequence Transformer across Naive Padding vs OBFD Protocol-Boundary Sequence Packing (`protocol_pack_seq_len=1024`).
+- **History**: Initial release `8a17ea1` (`0.1.0`, 29 tests) -> `d598c32` (twin deduplication & wash-cycle rules) -> WAR dependencies, multi-fault/repair evaluation, `stepbot`/`labfill` converters, `TwinStepLean` proofs -> multi-stage well-flow rules, 24-protocol `train`/`val`/`test` split isolation, ProcessBench balanced scoring, 4 public protocol corpora, and zero-leakage learned fault localizer -> optional GPU Protocol Sequence Transformer & `protocol_pack_seq_len` vs naive padding study (`100` tests).
 - **Interoperability**: `twinstep.interop` provides bidirectional converters for **two** sibling formats — [`stepbot`](https://github.com/yaniguan/stepbot) YAML/dicts and [`labfill`](https://github.com/yaniguan/labfill) `0.1 uL` batches — while `autolab_wire.py` exchanges `autolab-wire/v1` JSON packets across the Auto-Lab pipeline.
 
 ## Repository Layout
@@ -39,8 +39,13 @@ Full code-level architecture, dependency/injector rules, benchmark tables, and h
 ```text
 twinstep/
 ├── autolab_wire.py              # Layer L3 Auto-Lab wire node (autolab-wire/v1)
-├── benchmarks/results/          # Reproducible held-out (20-seed) & public-corpus JSON metrics
-│   └── frontier_eval_2026.json
+├── benchmarks/
+│   ├── run_protocol_packing_vs_padding.py  # 5-arm 3-seed GPU sequence-packing vs padding runner
+│   └── results/
+│       └── frontier_eval_2026.json         # Reproducible held-out (20-seed) & public-corpus metrics
+├── results/
+│   ├── protocol_packing_vs_padding_gpu.json
+│   └── protocol_packing_vs_padding_gpu.md  # Measured Hoffman2 GPU packing vs padding study tables
 ├── community_extensions/        # Evolutionary protocol saboteur red-teaming (arXiv:2607.17352)
 ├── examples/                    # 24 MIT-licensed protocols (8 train / 4 val / 12 held-out test)
 ├── lean/                        # Lean 4.36.0 causal DAG & saboteur proofs (TwinStepLean)
@@ -58,10 +63,11 @@ twinstep/
 │   ├── evaluate.py              # Accuracy, ProcessBench balanced score, repair & split leak checks
 │   ├── formats.py               # `raw`, `dpo`, `mpo`, `gdpo`, `sft`, and `rlvr` serializers
 │   ├── interop.py               # Bidirectional `stepbot` and `labfill` (0.1 uL) converters
+│   ├── neural_packing_study.py  # Optional PyTorch Sequence Transformer & OBFD protocol packing
 │   └── cli.py                   # `twinstep generate | baseline | eval` CLI
 ├── docs/
 │   └── ARCHITECTURE_AND_HISTORY.md
-└── tests/                       # 96 unit, CLI, split-leakage, open-dataset & reproducibility tests
+└── tests/                       # 100 unit, CLI, split-leakage, open-dataset & packing tests
 ```
 
 ## Quickstart & Held-Out Test Split Evaluation
@@ -118,6 +124,28 @@ python scripts/fetch_open_protocols.py
 | **BioProBench** (`YuyangSunshine/bioprobench`) | `CC-BY-NC-4.0` (`eval_only=True`) | `160` `ERR` + `100` `ORD` test items | `122/160` (`76.2%`, bal `0.0%`) | `120/160` (`75.0%`, bal `10.0%`) | `6/100` (`6.0%`, pairwise `50.6%`) |
 | **BioPlanner / BioProt** (`bioplanner/bioplanner`) | `MIT` (`eval_only=True`) | `6` `protocols.io` JSON protocols (`36` ED, `30` Ord) | `25/36` (`69.4%`) | `25/36` (`69.4%`) | `15/30` (`50.0%`, pairwise `65.9%`) |
 | **Opentrons** (`shared-data` v6-v8 + `Opentrons/Protocols`) | `Apache-2.0` (`training_allowed=True`) | `10` JSON protocols (`60` ED, `50` Ord) | `41/60` (`68.3%`) | `42/60` (`70.0%`) | `40/50` (`80.0%`, pairwise `75.2%`) |
+
+#### 3. All-Protocols Naive Padding vs Protocol-Boundary Sequence Packing (`results/protocol_packing_vs_padding_gpu.{json,md}`)
+
+With optional PyTorch (`pip install -e ".[neural]"`), `twinstep.neural_packing_study` serializes protocols with explicit `[STEP_0] ... [STEP_k]` markers and trains an identical-architecture 4-layer Hybrid Causal-LM + Bidirectional-Verifier Sequence Transformer (`d_model=160`, `pack_seq_len=1024`, dual 7-way fault + step-pointer localization heads + causal step-token LM head) across 5 batching/packing strategies (`3` seeds on UCLA Hoffman2 `g11` `NVIDIA GeForce RTX 2080 Ti`, `PyTorch 2.11.0+cu128`, `0` split overlap; `BioPlanner` & `BioProBench` enforced `eval_only=True` on `test`):
+
+```bash
+python benchmarks/run_protocol_packing_vs_padding.py --device cuda --epochs 18 --seeds 0 1 2
+```
+
+**Pooled `all_protocols_heterogeneous` (`train=99`, `val=44`, `test=154` protocols; `2..140` steps; Rule Baseline `47.5%` BalAcc / `34.5%` Loc; `learned_stdlib` `59.0%` BalAcc / `47.6%` Loc):**
+
+| Batching / Packing Arm | Pad Waste % | `protocols/s` (Real `tok/s`) | Peak VRAM (`MB`) | Iso-Epoch (`18` ep) 7-Way BalAcc / Macro-F1 / Step Loc | Iso-Wall-Clock (`29.87 s`) Epochs -> 7-Way BalAcc / Step Loc |
+|---|---|---|---|---|---|
+| `naive_global_pad` (`max_seq_len=1024`) | `73.5%` | `338.8 +- 2.4` (`92.0k`) | `712.1` | `67.3% +- 0.3%` / `66.8%` / `69.4%` | `7.1` ep -> `63.9% +- 1.3%` / `68.5%` |
+| `naive_dynamic_pad` (`pad_to_batch_max`) | `68.1%` | `427.6 +- 3.4` (`116.1k`) | `678.3` | `67.4% +- 1.8%` / `67.2%` / `70.4%` | `9.0` ep -> `67.2% +- 1.9%` / `68.9%` |
+| `length_bucketed_pad` | `2.9%` | `840.1 +- 0.6` (`228.1k`) | `660.8` | `68.8% +- 0.4%` / `68.3%` / `70.8%` | `17.5` ep -> `69.5% +- 0.5%` / `69.0%` |
+| `naive_concat_unmasked` (no boundary mask) | `22.7%` | `747.3 +- 3.0` (`202.9k`) | `309.6` | `59.9% +- 1.6%` / `61.3%` / `63.7%` | `15.6` ep -> `61.3% +- 2.1%` / `64.6%` |
+| `protocol_pack_tok_norm` (`OBFD`, `1024`) | `0.4%` | `859.2 +- 1.2` (`233.3k`) | `282.3` | `63.2% +- 0.4%` / `64.1%` / `63.0%` | `17.9` ep -> `64.0% +- 1.6%` / `62.1%` |
+| `protocol_pack_protocol_norm` (`OBFD`, `1024`) | `0.4%` | `864.6 +- 1.5` (`234.8k`) | `282.3` | `65.8% +- 0.6%` / `65.8%` / `69.2%` | `18.4` ep -> `66.1% +- 0.2%` / **`69.9% +- 0.5%`** |
+
+- **Cross-protocol leakage ablation**: Concatenating protocols without the 4D block-diagonal mask or `position_ids` reset (`naive_concat_unmasked`) leaks volumes, temperatures, well initializations, and `read` barriers across protocol boundaries, dropping 7-way Balanced Accuracy by `-5.9 pp` (`59.9%` vs `65.8%`) and Step Top-1 Localization by `-5.5 pp` (`63.7%` vs `69.2%`) on the heterogeneous suite (and `67.7%` vs `74.1%` on `structured_multistage` `iso_clock`).
+- **OBFD packing efficiency & `tok_norm` vs `protocol_norm`**: `protocol_pack_protocol_norm` cuts padding waste to `0.4%–0.9%` across all 3 suites (`2.34x–2.62x` faster than `naive_global_pad`, `2.3x–2.7x` lower peak VRAM `244.8–282.3 MB` than `length_bucketed_pad` `631.6–671.4 MB`), and outperforms `tok_norm` on Step Top-1 Localization across every suite (`74.1%` vs `69.8%` on `structured_multistage`, `67.9%` vs `61.6%` on `open_protocols`, and `69.9%` vs `62.1%` on `all_protocols_heterogeneous` under matched GPU wall-clock budgets) by preventing `100+`-step protocols from drowning out `6–12`-step protocols. Full 3-suite tables are in [`results/protocol_packing_vs_padding_gpu.md`](results/protocol_packing_vs_padding_gpu.md).
 
 ## How It Works
 

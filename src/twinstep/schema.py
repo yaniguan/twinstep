@@ -83,7 +83,7 @@ def _require_finite_number(value: Any, field: str) -> float:
 def _require_positive_int(value: Any, field: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ValueError(f"{field} must be a positive integer")
-    return value
+    return int(value)
 
 
 def canonical_plate(plate: str) -> str:
