@@ -526,6 +526,13 @@ def _parse_single_step_fast(
     int,  # cycles
     int,  # wavelength (-1 if None)
 ] | None:
+    se: _LocEntry | None
+    de: _LocEntry | None
+    we: _LocEntry | None
+    vol: Any
+    temp: Any
+    tm: Any
+    wl: Any
     if isinstance(item, TransferStep):
         se = _intern_location(item.source)
         de = _intern_location(item.dest)
