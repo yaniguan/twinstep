@@ -14,6 +14,10 @@ from twinstep.dependencies import (
     plate_of,
     step_plates,
 )
+from twinstep.fast_twin import (
+    DEFAULT_FAST_VERIFIER,
+    FastProtocolTwinVerifier,
+)
 from twinstep.schema import (
     IncubateStep,
     MixStep,
@@ -226,8 +230,13 @@ def predict_error(
     raw_steps: Sequence[Step | dict[str, Any]],
     *,
     max_incubate_min: float = DEFAULT_MAX_INCUBATE_MIN,
+    use_fastpath: bool = True,
 ) -> dict[str, Any]:
     """Predict whether a step sequence contains an error using sanity and dependency rules."""
+    if use_fastpath:
+        return DEFAULT_FAST_VERIFIER.verify_protocol(
+            raw_steps, max_incubate_min=max_incubate_min
+        )
     steps: list[Step] = []
     for idx, item in enumerate(raw_steps):
         if isinstance(item, dict):
@@ -241,7 +250,7 @@ def predict_error(
     default_plate = infer_default_plate(steps)
 
     # 1. Dependency order violations.
-    violations = find_order_violations(steps)
+    violations = find_order_violations(steps, use_fastpath=False)
     if violations:
         idx, _, reason = violations[0]
         return {"label": "swap_order", "step_index": idx, "reason": reason}
@@ -369,8 +378,13 @@ def predict_multi_errors(
     raw_steps: Sequence[Step | dict[str, Any]],
     *,
     max_incubate_min: float = DEFAULT_MAX_INCUBATE_MIN,
+    use_fastpath: bool = True,
 ) -> dict[str, Any]:
     """Scan all candidate steps to collect multiple fault labels and step indices."""
+    if use_fastpath:
+        return DEFAULT_FAST_VERIFIER.verify_multi_errors(
+            raw_steps, max_incubate_min=max_incubate_min
+        )
     found: list[tuple[int, str, str]] = []
     seen_indices: set[int] = set()
     valid_steps: list[Step | None] = []
@@ -400,7 +414,9 @@ def predict_multi_errors(
         only_steps = [s for _, s in clean_pairs]
         default_plate = infer_default_plate(only_steps)
         swapped_wells: set[str] = set()
-        for sub_v_idx, sub_other_idx, reason in find_order_violations(only_steps):
+        for sub_v_idx, sub_other_idx, reason in find_order_violations(
+            only_steps, use_fastpath=False
+        ):
             orig_idx = clean_pairs[sub_v_idx][0]
             swapped_wells.update(_wells_of_step(only_steps[sub_v_idx], default_plate))
             if 0 <= sub_other_idx < len(only_steps):
@@ -924,13 +940,19 @@ def _assign_plate_cycles(
     return plate_cycles
 
 
-def predict_order(raw_steps: Sequence[Step | dict[str, Any]]) -> list[int]:
+def predict_order(
+    raw_steps: Sequence[Step | dict[str, Any]],
+    *,
+    use_fastpath: bool = True,
+) -> list[int]:
     """Reconstruct a dependency-valid execution order over shuffled steps.
 
     Builds an inferred causal dependency DAG from per-well liquid dataflow and
     per-plate barrier cycles, then runs Kahn's topological sort with a stable
     tie-break by input position (never forcing global step-type ranks).
     """
+    if use_fastpath:
+        return DEFAULT_FAST_VERIFIER.verify_order(raw_steps)
     steps: list[Step | None] = []
     for item in raw_steps:
         if isinstance(item, dict):
@@ -1214,8 +1236,13 @@ def predict_record(
     record: dict[str, Any],
     *,
     max_incubate_min: float = DEFAULT_MAX_INCUBATE_MIN,
+    use_fastpath: bool = True,
 ) -> dict[str, Any]:
     """Generate a prediction dict for error_detection, multi_error_detection, or ordering."""
+    if use_fastpath:
+        return DEFAULT_FAST_VERIFIER.verify_record(
+            record, max_incubate_min=max_incubate_min
+        )
     if "ground_truth" in record and isinstance(record["ground_truth"], dict):
         gt = record["ground_truth"]
         task = str(record.get("task") or gt.get("task") or "error_detection")
@@ -1223,7 +1250,11 @@ def predict_record(
         task = str(record.get("task", "error_detection"))
 
     if task == "error_detection":
-        pred = predict_error(record["corrupted_steps"], max_incubate_min=max_incubate_min)
+        pred = predict_error(
+            record["corrupted_steps"],
+            max_incubate_min=max_incubate_min,
+            use_fastpath=False,
+        )
         return {
             "id": record.get("id"),
             "task": "error_detection",
@@ -1233,7 +1264,11 @@ def predict_record(
             "reason": pred["reason"],
         }
     if task == "multi_error_detection":
-        mpred = predict_multi_errors(record["corrupted_steps"], max_incubate_min=max_incubate_min)
+        mpred = predict_multi_errors(
+            record["corrupted_steps"],
+            max_incubate_min=max_incubate_min,
+            use_fastpath=False,
+        )
         return {
             "id": record.get("id"),
             "task": "multi_error_detection",
@@ -1243,7 +1278,7 @@ def predict_record(
             "reasons": mpred["reasons"],
         }
     if task == "ordering":
-        pred_order = predict_order(record["shuffled_steps"])
+        pred_order = predict_order(record["shuffled_steps"], use_fastpath=False)
         return {
             "id": record.get("id"),
             "task": "ordering",
@@ -1251,3 +1286,30 @@ def predict_record(
             "pred_order": pred_order,
         }
     raise ValueError(f"unknown record task: {task!r}")
+
+
+def predict_records_batch(
+    records: Sequence[dict[str, Any]],
+    *,
+    max_incubate_min: float = DEFAULT_MAX_INCUBATE_MIN,
+    use_fastpath: bool = True,
+) -> list[dict[str, Any]]:
+    """Verify a batch of candidate protocol records using ``FastProtocolTwinVerifier``."""
+    if use_fastpath:
+        return DEFAULT_FAST_VERIFIER.verify_batch(records, max_incubate_min=max_incubate_min)
+    return [
+        predict_record(rec, max_incubate_min=max_incubate_min, use_fastpath=False)
+        for rec in records
+    ]
+
+
+__all__ = [
+    "DEFAULT_FAST_VERIFIER",
+    "DEFAULT_MAX_INCUBATE_MIN",
+    "FastProtocolTwinVerifier",
+    "predict_error",
+    "predict_multi_errors",
+    "predict_order",
+    "predict_record",
+    "predict_records_batch",
+]

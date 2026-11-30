@@ -5,6 +5,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from functools import lru_cache
 
+from twinstep.fast_twin import (
+    OP_INCUBATE,
+    OP_MIX,
+    OP_READ,
+    OP_TRANSFER,
+    OP_WASH,
+    compile_protocol,
+    find_compiled_order_violations,
+)
 from twinstep.schema import (
     IncubateStep,
     MixStep,
@@ -205,32 +214,108 @@ def _transitive_reduction(
     n: int, edges: set[tuple[int, int]]
 ) -> tuple[tuple[int, int], ...]:
     """Remove edges (i, k) already implied by a longer directed path i -> ... -> k."""
-    adj: dict[int, set[int]] = {i: set() for i in range(n)}
+    adj_mask = [0] * n
     for u, v in edges:
-        adj[u].add(v)
+        adj_mask[u] |= 1 << v
 
-    reachable: dict[int, set[int]] = {i: set() for i in range(n)}
+    reach_mask = [0] * n
     for i in range(n - 1, -1, -1):
-        for nxt in adj[i]:
-            reachable[i].add(nxt)
-            reachable[i].update(reachable[nxt])
+        am = adj_mask[i]
+        rm = am
+        tmp = am
+        while tmp:
+            lsb = tmp & -tmp
+            rm |= reach_mask[lsb.bit_length() - 1]
+            tmp ^= lsb
+        reach_mask[i] = rm
 
     reduced: list[tuple[int, int]] = []
     for u, v in sorted(edges):
-        implied = any(v in reachable[mid] for mid in adj[u] if mid != v)
+        v_bit = 1 << v
+        other_adj = adj_mask[u] & (~v_bit)
+        implied = False
+        while other_adj:
+            lsb = other_adj & -other_adj
+            if reach_mask[lsb.bit_length() - 1] & v_bit:
+                implied = True
+                break
+            other_adj ^= lsb
         if not implied:
             reduced.append((u, v))
     return tuple(reduced)
 
 
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=512)
 def _cached_dependencies(steps_tuple: tuple[Step, ...]) -> tuple[tuple[int, int], ...]:
-    edges: set[tuple[int, int]] = set()
     n = len(steps_tuple)
-    default_plate = infer_default_plate(steps_tuple)
+    if n <= 1:
+        return ()
+    cp = compile_protocol(steps_tuple, stop_on_first_schema_error=False)
+    ops = cp.op_codes
+    sws = cp.src_well_ids
+    dws = cp.dst_well_ids
+    sps = cp.src_plate_ids
+    pmasks = cp.plate_masks
+    is_barrier = [
+        ops[i] in (OP_INCUBATE, OP_READ)
+        or (ops[i] == OP_WASH and sws[i] < 0 and cp.dst_plate_ids[i] >= 0)
+        for i in range(n)
+    ]
+
+    edges: set[tuple[int, int]] = set()
     for i in range(n):
+        op_i = ops[i]
+        sw_i = sws[i]
+        dw_i = dws[i]
+        pm_i = pmasks[i]
+        bar_i = is_barrier[i]
+        global_inc_i = op_i == OP_INCUBATE and sps[i] < 0
+
         for j in range(i + 1, n):
-            if _has_direct_dependency(steps_tuple[i], steps_tuple[j], default_plate):
+            op_j = ops[j]
+            sw_j = sws[j]
+            dw_j = dws[j]
+
+            dep = False
+            if op_i == OP_TRANSFER:
+                if op_j == OP_TRANSFER:
+                    if dw_i >= 0 and dw_i == sw_j:
+                        dep = True
+                    elif sw_i >= 0 and dw_j >= 0 and sw_i == dw_j:
+                        dep = True
+                elif op_j == OP_MIX:
+                    if dw_i >= 0 and dw_i == sw_j:
+                        dep = True
+                elif op_j == OP_WASH and sw_j >= 0:
+                    if (dw_i >= 0 and dw_i == sw_j) or (sw_i >= 0 and sw_i == sw_j):
+                        dep = True
+            elif op_i == OP_MIX and sw_i >= 0:
+                if op_j == OP_TRANSFER:
+                    if sw_i == sw_j or sw_i == dw_j:
+                        dep = True
+                elif op_j == OP_MIX and sw_j >= 0:
+                    if sw_i == sw_j and steps_tuple[i] != steps_tuple[j]:
+                        dep = True
+                elif op_j == OP_WASH and sw_j >= 0:
+                    if sw_i == sw_j:
+                        dep = True
+            elif op_i == OP_WASH and sw_i >= 0:
+                if op_j == OP_TRANSFER and sw_i == dw_j:
+                    dep = True
+                elif op_j == OP_MIX and sw_i == sw_j:
+                    dep = True
+
+            if not dep and (bar_i or is_barrier[j]):
+                pm_j = pmasks[j]
+                global_inc_j = op_j == OP_INCUBATE and sps[j] < 0
+                if global_inc_i:
+                    dep = (pm_j != 0) or (op_j == OP_INCUBATE)
+                elif global_inc_j:
+                    dep = (pm_i != 0) or (op_i == OP_INCUBATE)
+                else:
+                    dep = (pm_i & pm_j) != 0
+
+            if dep:
                 edges.add((i, j))
     return _transitive_reduction(n, edges)
 
@@ -274,6 +359,7 @@ def find_order_violations(
     steps: Sequence[Step],
     *,
     include_uninitialized: bool = False,
+    use_fastpath: bool = True,
 ) -> list[tuple[int, int, str]]:
     """Detect ordering anomalies in an arbitrary step sequence without a reference protocol.
 
@@ -281,6 +367,11 @@ def find_order_violations(
     anywhere in `steps` are omitted so `baseline.predict_error` can distinguish `swap_order`
     from `missing_step`. Pass `include_uninitialized=True` to flag never-filled wells too.
     """
+    if use_fastpath:
+        cp = compile_protocol(steps, stop_on_first_schema_error=False)
+        return find_compiled_order_violations(
+            cp, include_uninitialized=include_uninitialized, first_only=False
+        )
     violations: list[tuple[int, int, str]] = []
     n = len(steps)
     default_plate = infer_default_plate(steps)

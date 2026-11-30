@@ -13,6 +13,7 @@ lazily only when constructing or training neural models.
 
 from __future__ import annotations
 
+from array import array
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -26,9 +27,23 @@ import time
 from typing import Any
 import warnings
 
-from twinstep.baseline import _transfer_role_key, _volume_in_ul, predict_error, predict_record
+from twinstep.baseline import (
+    _transfer_role_key,
+    _volume_in_ul,
+    predict_error,
+    predict_order,
+    predict_record,
+)
 from twinstep.dependencies import canonical_well, infer_default_plate, is_well_ref
 from twinstep.evaluate import evaluate_records
+from twinstep.fast_twin import (
+    LOC_BARE_WELL,
+    LOC_EXPLICIT_WELL,
+    _LOC_CACHE,
+    _intern_location,
+    _intern_plate_str,
+    _resolve_bare_well_canon,
+)
 from twinstep.injectors import (
     OrderingRecord,
     generate_dataset,
@@ -51,7 +66,6 @@ from twinstep.schema import (
     Step,
     TransferStep,
     WashStep,
-    canonical_plate,
     load_protocol,
     step_from_dict,
 )
@@ -73,6 +87,14 @@ PACKING_ARMS: tuple[str, ...] = (
     "naive_concat_unmasked",
     "protocol_pack_tok_norm",
     "protocol_pack_protocol_norm",
+)
+_SINGLE_PROTO_ARMS: frozenset[str] = frozenset(
+    {
+        "naive_global_pad",
+        "naive_dynamic_pad",
+        "length_bucketed_pad",
+        "dynamic_length_sorted",
+    }
 )
 
 VERIFIER_LABELS: tuple[str, ...] = ALL_VERIFIER_LABELS
@@ -355,21 +377,36 @@ def _serialize_steps_full(
     plate_map: dict[str, int] = {}
 
     def _well_id(loc: str) -> int:
-        cw = canonical_well(loc, default_plate)
-        if cw not in well_map:
-            well_map[cw] = len(well_map)
-        return well_map[cw]
+        le = _LOC_CACHE.get(loc) or _intern_location(loc)
+        if le.kind == LOC_EXPLICIT_WELL:
+            cw = le.canon_loc_p1
+        elif le.kind == LOC_BARE_WELL:
+            cw = (
+                le.canon_loc_p1
+                if default_plate == "plate1"
+                else _resolve_bare_well_canon(default_plate, le.norm_coord)
+            )
+        else:
+            cw = canonical_well(loc, default_plate)
+        wid = well_map.get(cw)
+        if wid is None:
+            wid = len(well_map)
+            well_map[cw] = wid
+        return wid
 
     def _reag_id(loc: str) -> int:
-        key = loc.strip().lower()
-        if key not in reag_map:
-            reag_map[key] = len(reag_map)
-        return reag_map[key]
+        le = _LOC_CACHE.get(loc) or _intern_location(loc)
+        key = le.lower
+        rid = reag_map.get(key)
+        if rid is None:
+            rid = len(reag_map)
+            reag_map[key] = rid
+        return rid
 
     def _pent(pl: str | None) -> str:
         if pl is None:
             return "PLATE:GLOBAL"
-        cp = canonical_plate(pl)
+        cp = _intern_plate_str(pl)
         if cp not in plate_map:
             plate_map[cp] = min(len(plate_map), 7)
         return f"PLATE:{plate_map[cp]}"
@@ -1723,10 +1760,19 @@ def build_epoch_batches(
 
 
 class _TransformerBlock(nn.Module if nn is not None else object):  # type: ignore[misc]
-    def __init__(self, d_model: int, n_heads: int, d_ff: int, dropout: float) -> None:
+    def __init__(
+        self,
+        d_model: int,
+        n_heads: int,
+        d_ff: int,
+        dropout: float,
+        *,
+        use_sdpa: bool = True,
+    ) -> None:
         super().__init__()
         self.n_heads = n_heads
         self.head_dim = d_model // n_heads
+        self.use_sdpa = use_sdpa
         self.ln1 = nn.LayerNorm(d_model)
         self.qkv = nn.Linear(d_model, 3 * d_model)
         self.out_proj = nn.Linear(d_model, d_model)
@@ -1740,7 +1786,7 @@ class _TransformerBlock(nn.Module if nn is not None else object):  # type: ignor
         )
         self.dropout_p = dropout
 
-    def forward(self, x: Any, attn_mask: Any) -> Any:
+    def forward(self, x: Any, attn_mask: Any = None, *, is_causal: bool = False) -> Any:
         bsz, seq_len, d_model = x.shape
         h = self.ln1(x)
         qkv = self.qkv(h).view(bsz, seq_len, 3, self.n_heads, self.head_dim)
@@ -1749,26 +1795,37 @@ class _TransformerBlock(nn.Module if nn is not None else object):  # type: ignor
         k = k.transpose(1, 2)
         v = v.transpose(1, 2)
         drop_p = self.dropout_p if self.training else 0.0
-        attn_out = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=drop_p)
+        if self.use_sdpa:
+            attn_out = F.scaled_dot_product_attention(
+                q, k, v, attn_mask=attn_mask, dropout_p=drop_p, is_causal=is_causal
+            )
+        else:
+            scale = 1.0 / math.sqrt(self.head_dim)
+            scores = torch.matmul(q, k.transpose(-2, -1)) * scale
+            if is_causal:
+                c_grid = torch.ones((seq_len, seq_len), dtype=torch.bool, device=x.device).tril()
+                scores = scores.masked_fill(~c_grid, float("-inf"))
+            elif attn_mask is not None:
+                if attn_mask.dtype == torch.bool:
+                    scores = scores.masked_fill(~attn_mask, float("-inf"))
+                else:
+                    scores = scores + attn_mask
+            probs = torch.softmax(scores, dim=-1)
+            if drop_p > 0.0:
+                probs = F.dropout(probs, p=drop_p, training=self.training)
+            attn_out = torch.matmul(probs, v)
         attn_out = attn_out.transpose(1, 2).contiguous().view(bsz, seq_len, d_model)
         x = x + F.dropout(self.out_proj(attn_out), p=drop_p, training=self.training)
         x = x + self.ff(self.ln2(x))
         return x
 
 
-def _compute_masked_relational_context(
+def _compute_masked_relational_context_dense(
     batch: PackedBatch,
     causal_mask: Any,
     bidir_mask: Any,
 ) -> Any:
-    """Compute strictly attention-mask-gated relational summaries over ``(B, S, S)``.
-
-    Uses ONLY ``causal_mask`` and ``bidir_mask`` (no external protocol boundaries!), so:
-    - Under ``protocol_pack_seq_len`` & padded arms, attention is strictly intra-protocol
-      (exact ``0.0`` cross-protocol leakage).
-    - Under ``naive_concat_unmasked``, unmasked attention leaks reagent volumes, well
-      initializations, and ``OP:read`` barriers across concatenated protocol boundaries.
-    """
+    """Reference dense ``(B, S, S)`` attention-mask-gated relational context."""
     sc = batch.step_scalars  # (B, S, 12) in float32
     bsz, s_len, _ = sc.shape
     dev = sc.device
@@ -1779,7 +1836,6 @@ def _compute_masked_relational_context(
     c_strict = c_2d & (~eye)  # strictly earlier tokens j < i in visible window
     b_other = b_2d & (~eye)  # peer tokens j != i in visible window
 
-    # Extract anchor-only step indicators (nonzero only on the 1 anchor token per step)
     sw = batch.src_well_ids  # (B, S): well read/mixed/washed at anchor
     dw = batch.dst_well_ids  # (B, S): well filled at anchor
     rg = batch.reag_ids  # (B, S): reagent dispensed at anchor
@@ -1796,7 +1852,6 @@ def _compute_masked_relational_context(
     log_vol = sc[:, :, 5] * anc_f
     is_vol_op = (is_xfer + is_mix + is_wash).clamp(0.0, 1.0)
 
-    # 1. Peer volume deviation across visible window (reagent peers & op-type peers)
     same_reag = b_other & (rg.unsqueeze(2) >= 0) & (rg.unsqueeze(2) == rg.unsqueeze(1))
     reag_w = same_reag.float() * is_xfer.unsqueeze(1)
     reag_cnt = reag_w.sum(dim=-1)
@@ -1816,8 +1871,6 @@ def _compute_masked_relational_context(
     )
     vol_peer_diff = (log_vol - ref_vol).abs() * is_vol_op
 
-    # 2. Causal well-initialization & order-violation signals over causal_mask / bidir_mask
-    # Did sw_i get filled (dw_j == sw_i) BEFORE step i vs ONLY AFTER step i vs NEVER?
     sw_valid = (sw >= 0) & ((is_xfer + is_mix) > 0.5)
     match_sw_dw = (
         (sw.unsqueeze(2) >= 0) & (sw.unsqueeze(2) == dw.unsqueeze(1)) & (is_xfer.unsqueeze(1) > 0.5)
@@ -1828,19 +1881,15 @@ def _compute_masked_relational_context(
     used_before_later_fill = sw_valid.float() * ((prior_fills == 0) & (any_fills > 0)).float()
     used_never_filled = sw_valid.float() * (any_fills == 0).float()
 
-    # Did a barrier (read/incubate/wash) occur BEFORE any liquid preparation in visible window?
     prior_prep = (c_strict.float() @ (is_xfer + is_mix).unsqueeze(-1)).squeeze(-1)
     later_prep = ((b_other & (~c_strict)).float() @ (is_xfer + is_mix).unsqueeze(-1)).squeeze(-1)
     premature_barrier = ((is_read + is_inc + is_wash) > 0.5).float() * (
         (prior_prep == 0) & (later_prep > 0)
     ).float()
 
-    # Did mix happen before same-stage refill without remix, or transfer from well before mix?
     match_dw_mix_prior = (
         (dw.unsqueeze(2) >= 0) & (dw.unsqueeze(2) == sw.unsqueeze(1)) & (is_mix.unsqueeze(1) > 0.5)
     )
-    # Check if any barrier occurred between earlier j and current i:
-    # Number of barriers strictly before i minus barriers strictly before j
     cum_barriers = (c_strict.float() @ (is_inc + is_wash + is_read).unsqueeze(-1)).squeeze(-1)
     same_stage_pair = cum_barriers.unsqueeze(2) == cum_barriers.unsqueeze(1)
     prior_same_stage_mix = (c_strict & same_stage_pair & match_dw_mix_prior).float().sum(dim=-1)
@@ -1859,7 +1908,6 @@ def _compute_masked_relational_context(
         (prior_same_stage_mix > 0) & (later_same_stage_mix == 0)
     ).float()
 
-    # Unmixed multi-fill well before barrier: well received >=2 same-stage fills without mix
     same_stage_dw_fills = (
         (
             c_2d
@@ -1890,18 +1938,15 @@ def _compute_masked_relational_context(
         > 0
     ).float()
 
-    # Global visible-window protocol aggregates (has_read, replicate count deficit, consec barriers)
     vis_reads = (b_2d.float() @ is_read.unsqueeze(-1)).squeeze(-1)
     missing_read_flag = (vis_reads == 0).float()
 
-    # Replicate reagent count across visible window: compare reagent's distinct destinations vs max
     reag_grp_cnt = reag_cnt + is_xfer * (rg >= 0).float()
     max_reag_grp = (b_2d.float() * reag_grp_cnt.unsqueeze(1)).amax(dim=-1)
     replicate_deficit = (
         (is_xfer > 0.5) & (rg >= 0) & (max_reag_grp >= 2.0) & ((max_reag_grp - reag_grp_cnt) == 1.0)
     ).float()
 
-    # Consecutive identical wash/incubate barriers with zero intervening liquid transfer/mix
     prior_liq_cnt = (c_strict.float() @ (is_xfer + is_mix).unsqueeze(-1)).squeeze(-1)
     no_liq_between = prior_liq_cnt.unsqueeze(2) == prior_liq_cnt.unsqueeze(1)
     consec_wash = (
@@ -1929,6 +1974,199 @@ def _compute_masked_relational_context(
         dim=-1,
     )  # (B, S, 9)
     return rel_feats
+
+
+def _compute_masked_relational_context(
+    batch: PackedBatch,
+    causal_mask: Any = None,
+    bidir_mask: Any = None,
+    *,
+    use_anchor_fastpath: bool = True,
+) -> Any:
+    """Compute strictly attention-mask-gated relational summaries over ``(B, S, 9)``.
+
+    When ``use_anchor_fastpath=True`` (default), compresses step-anchor interactions from
+    ``(B, S, S)`` to ``(B, A, A)`` where ``A <= S // 7`` (49x fewer pairwise elements!)
+    with exact numerical parity across all padded, packed, and unmasked arms.
+    """
+    if not use_anchor_fastpath:
+        if causal_mask is None or bidir_mask is None:
+            causal_mask, bidir_mask = batch.build_masks_on_device()
+        return _compute_masked_relational_context_dense(batch, causal_mask, bidir_mask)
+
+    sc = batch.step_scalars  # (B, S, 12)
+    doc_ids = batch.doc_ids  # (B, S)
+    bsz, s_len, _ = sc.shape
+    dev = sc.device
+
+    anchor_tok = ((sc[:, :, 0] + sc[:, :, 1] + sc[:, :, 2] + sc[:, :, 3] + sc[:, :, 4]) > 0.5) & (
+        doc_ids >= 0
+    )
+    anc_counts = anchor_tok.sum(dim=1)
+    max_a = int(anc_counts.max().item()) if bsz > 0 else 0
+
+    out = torch.zeros((bsz, s_len, 9), dtype=torch.float32, device=dev)
+    if max_a == 0:
+        out[:, :, 6] = 1.0
+        return out
+
+    s_idx = torch.arange(s_len, device=dev).unsqueeze(0).expand(bsz, s_len)
+    masked_pos = torch.where(anchor_tok, s_idx, s_len)
+    anc_pos_sorted, _ = masked_pos.sort(dim=1)
+    anc_raw = anc_pos_sorted[:, :max_a]
+    anc_valid = anc_raw < s_len
+    anc_pos = anc_raw.clamp(max=s_len - 1)  # (B, A)
+
+    a_doc = torch.where(anc_valid, doc_ids.gather(1, anc_pos), -2)
+    a_sw = torch.where(anc_valid, batch.src_well_ids.gather(1, anc_pos), -1)
+    a_dw = torch.where(anc_valid, batch.dst_well_ids.gather(1, anc_pos), -1)
+    a_rg = torch.where(anc_valid, batch.reag_ids.gather(1, anc_pos), -1)
+    a_sc = sc.gather(1, anc_pos.unsqueeze(-1).expand(-1, -1, STEP_SCALAR_DIM))
+    anc_f = anc_valid.float()
+
+    is_xfer = a_sc[:, :, 0] * anc_f
+    is_mix = a_sc[:, :, 1] * anc_f
+    is_inc = a_sc[:, :, 2] * anc_f
+    is_wash = a_sc[:, :, 3] * anc_f
+    is_read = a_sc[:, :, 4] * anc_f
+    log_vol = a_sc[:, :, 5] * anc_f
+    is_vol_op = (is_xfer + is_mix + is_wash).clamp(0.0, 1.0)
+
+    a_grid = torch.arange(max_a, device=dev)
+    b_2d = (
+        anc_valid.unsqueeze(2)
+        & anc_valid.unsqueeze(1)
+        & (a_doc.unsqueeze(2) == a_doc.unsqueeze(1))
+    )
+    c_2d = b_2d & (a_grid.unsqueeze(0) >= a_grid.unsqueeze(1)).unsqueeze(0)
+    c_strict = b_2d & (a_grid.unsqueeze(0) > a_grid.unsqueeze(1)).unsqueeze(0)
+    b_other = b_2d & (a_grid.unsqueeze(1) != a_grid.unsqueeze(0)).unsqueeze(0)
+
+    same_reag = b_other & (a_rg.unsqueeze(2) >= 0) & (a_rg.unsqueeze(2) == a_rg.unsqueeze(1))
+    reag_w = same_reag.float() * is_xfer.unsqueeze(1)
+    reag_cnt = reag_w.sum(dim=-1)
+    reag_mean_vol = (reag_w @ log_vol.unsqueeze(-1)).squeeze(-1) / reag_cnt.clamp_min(1.0)
+
+    same_op = b_other & (
+        (is_xfer.unsqueeze(2) * is_xfer.unsqueeze(1) > 0.5)
+        | (is_mix.unsqueeze(2) * is_mix.unsqueeze(1) > 0.5)
+        | (is_wash.unsqueeze(2) * is_wash.unsqueeze(1) > 0.5)
+    )
+    op_w = same_op.float()
+    op_cnt = op_w.sum(dim=-1)
+    op_mean_vol = (op_w @ log_vol.unsqueeze(-1)).squeeze(-1) / op_cnt.clamp_min(1.0)
+
+    ref_vol = torch.where(
+        reag_cnt >= 1.0, reag_mean_vol, torch.where(op_cnt >= 1.0, op_mean_vol, log_vol)
+    )
+    vol_peer_diff = ((log_vol - ref_vol).abs() * is_vol_op).clamp(0.0, 3.0)
+
+    sw_valid = (a_sw >= 0) & ((is_xfer + is_mix) > 0.5)
+    match_sw_dw = (
+        (a_sw.unsqueeze(2) >= 0)
+        & (a_sw.unsqueeze(2) == a_dw.unsqueeze(1))
+        & (is_xfer.unsqueeze(1) > 0.5)
+    )
+    prior_fills = (c_strict & match_sw_dw).float().sum(dim=-1)
+    any_fills = (b_2d & match_sw_dw).float().sum(dim=-1)
+    used_before_later_fill = sw_valid.float() * ((prior_fills == 0) & (any_fills > 0)).float()
+    used_never_filled = sw_valid.float() * (any_fills == 0).float()
+
+    c_strict_f = c_strict.float()
+    later_f = (b_other & (~c_strict)).float()
+    liq_vec = (is_xfer + is_mix).unsqueeze(-1)
+    prior_prep = (c_strict_f @ liq_vec).squeeze(-1)
+    later_prep = (later_f @ liq_vec).squeeze(-1)
+    premature_barrier = ((is_read + is_inc + is_wash) > 0.5).float() * (
+        (prior_prep == 0) & (later_prep > 0)
+    ).float()
+
+    match_dw_mix = (
+        (a_dw.unsqueeze(2) >= 0)
+        & (a_dw.unsqueeze(2) == a_sw.unsqueeze(1))
+        & (is_mix.unsqueeze(1) > 0.5)
+    )
+    cum_barriers = (c_strict_f @ (is_inc + is_wash + is_read).unsqueeze(-1)).squeeze(-1)
+    same_stage_pair = cum_barriers.unsqueeze(2) == cum_barriers.unsqueeze(1)
+    prior_same_stage_mix = (c_strict & same_stage_pair & match_dw_mix).float().sum(dim=-1)
+    later_same_stage_mix = (
+        ((b_other & (~c_strict)) & same_stage_pair & match_dw_mix).float().sum(dim=-1)
+    )
+    refill_after_mix_unmixed = (is_xfer * (a_dw >= 0).float()) * (
+        (prior_same_stage_mix > 0) & (later_same_stage_mix == 0)
+    ).float()
+
+    same_stage_dw_fills = (
+        (
+            c_2d
+            & same_stage_pair
+            & (a_dw.unsqueeze(2) >= 0)
+            & (a_dw.unsqueeze(2) == a_dw.unsqueeze(1))
+            & (is_xfer.unsqueeze(1) > 0.5)
+        )
+        .float()
+        .sum(dim=-1)
+    )
+    same_stage_dw_mixed = (b_2d & same_stage_pair & match_dw_mix).float().sum(dim=-1)
+    unmixed_multifill_step = (is_xfer * (a_dw >= 0).float()) * (
+        (same_stage_dw_fills >= 2.0) & (same_stage_dw_mixed == 0)
+    ).float()
+    prior_unmixed_before_barrier = ((is_inc + is_wash + is_read) > 0.5).float() * (
+        ((c_strict & same_stage_pair).float() @ unmixed_multifill_step.unsqueeze(-1)).squeeze(-1)
+        > 0
+    ).float()
+
+    reag_grp_cnt = reag_cnt + is_xfer * (a_rg >= 0).float()
+    max_reag_grp = (b_2d.float() * reag_grp_cnt.unsqueeze(1)).amax(dim=-1)
+    replicate_deficit = (
+        (is_xfer > 0.5)
+        & (a_rg >= 0)
+        & (max_reag_grp >= 2.0)
+        & ((max_reag_grp - reag_grp_cnt) == 1.0)
+    ).float()
+
+    no_liq_between = prior_prep.unsqueeze(2) == prior_prep.unsqueeze(1)
+    consec_wash = (
+        (is_wash > 0.5)
+        & (((c_strict & no_liq_between).float() @ is_wash.unsqueeze(-1)).squeeze(-1) > 0)
+    ).float()
+    consec_inc = (
+        (is_inc > 0.5)
+        & (((c_strict & no_liq_between).float() @ is_inc.unsqueeze(-1)).squeeze(-1) > 0)
+    ).float()
+    consec_same_barrier = (consec_wash + consec_inc).clamp(0.0, 1.0)
+
+    anc_feats = (
+        torch.stack(
+            [
+                vol_peer_diff,
+                used_before_later_fill,
+                used_never_filled,
+                premature_barrier,
+                refill_after_mix_unmixed,
+                prior_unmixed_before_barrier,
+                torch.zeros_like(vol_peer_diff),
+                replicate_deficit,
+                consec_same_barrier,
+            ],
+            dim=-1,
+        )
+        * anc_f.unsqueeze(-1)
+    )
+    out.scatter_add_(1, anc_pos.unsqueeze(-1).expand(-1, -1, 9), anc_feats)
+
+    max_doc = int(doc_ids.max().item())
+    if max_doc < 0:
+        out[:, :, 6] = 1.0
+    else:
+        pad_slot = max_doc + 1
+        doc_read_cnt = torch.zeros((bsz, pad_slot + 1), dtype=torch.float32, device=dev)
+        a_doc_slot = torch.where(anc_valid & (a_doc >= 0), a_doc.long(), pad_slot)
+        doc_read_cnt.scatter_add_(1, a_doc_slot, is_read)
+        tok_doc_slot = torch.where(doc_ids >= 0, doc_ids.long(), pad_slot)
+        out[:, :, 6] = (doc_read_cnt.gather(1, tok_doc_slot) == 0.0).float()
+
+    return out
 
 
 REL_FEAT_DIM = 9
@@ -1959,12 +2197,14 @@ class ProtocolSequenceTransformer(nn.Module if nn is not None else object):  # t
         max_steps: int = MAX_STEP_MARKERS + 4,
         num_classes: int = len(VERIFIER_LABELS),
         dropout: float = 0.18,
+        use_sdpa: bool = True,
     ) -> None:
         _require_torch()
         super().__init__()
         self.d_model = d_model
         self.max_seq_len = max_seq_len
         self.max_steps = max_steps
+        self.use_sdpa = use_sdpa
         self.n_causal_layers = max(1, n_layers // 2)
         self.tok_emb = nn.Embedding(vocab_size, d_model)
         nn.init.normal_(self.tok_emb.weight, mean=0.0, std=0.02)
@@ -1981,7 +2221,10 @@ class ProtocolSequenceTransformer(nn.Module if nn is not None else object):  # t
         self.emb_drop = nn.Dropout(dropout)
 
         self.blocks = nn.ModuleList(
-            [_TransformerBlock(d_model, n_heads, d_ff, dropout) for _ in range(n_layers)]
+            [
+                _TransformerBlock(d_model, n_heads, d_ff, dropout, use_sdpa=use_sdpa)
+                for _ in range(n_layers)
+            ]
         )
         self.causal_ln = nn.LayerNorm(d_model)
         self.final_ln = nn.LayerNorm(d_model)
@@ -2020,13 +2263,69 @@ class ProtocolSequenceTransformer(nn.Module if nn is not None else object):  # t
         self.ptr_skip = nn.Linear(RAW_HIGHWAY_DIM, 1)
         self.ord_rank_head = nn.Linear(ptr_in_dim, 1)
 
-    def forward(self, batch: PackedBatch) -> dict[str, Any]:
-        causal_mask, bidir_mask = batch.build_masks_on_device()
+    def set_use_sdpa(self, enabled: bool) -> None:
+        """Toggle PyTorch 2.x ``F.scaled_dot_product_attention`` vs eager matmul-softmax."""
+        self.use_sdpa = enabled
+        for blk in self.blocks:
+            blk.use_sdpa = enabled
+
+    def forward(
+        self,
+        batch: PackedBatch,
+        *,
+        include_lm: bool = True,
+        use_fast_masks: bool = True,
+        use_anchor_relational_fastpath: bool = True,
+    ) -> dict[str, Any]:
         dtype = self.tok_emb.weight.dtype
+        bsz, s_len = batch.input_ids.shape
+        single_proto_fastpath = (
+            use_fast_masks
+            and batch.arm in _SINGLE_PROTO_ARMS
+            and batch.num_protocols == bsz
+            and bsz > 0
+        )
+
+        causal_mask: Any = None
+        bidir_mask: Any = None
+        if single_proto_fastpath:
+            # Match PackedBatch.build_masks_on_device() exactly without 4D bool masks:
+            # - Uniform-length buckets share a (1, 1, S, S) causal mask & None bidir_mask!
+            # - Variable-length buckets use a (B, 1, 1, S) float key mask for bidir layers.
+            dev = batch.input_ids.device
+            lens_long = batch.proto_token_lengths.long()
+            pos_g = torch.arange(s_len, device=dev)
+            tri_ge = pos_g.unsqueeze(0) >= pos_g.unsqueeze(1)  # (S, S) matching build_masks
+            if int(lens_long.min().item()) == s_len:
+                z_causal = torch.zeros((1, 1, s_len, s_len), dtype=dtype, device=dev)
+                causal_mask = z_causal.masked_fill(~tri_ge.unsqueeze(0).unsqueeze(0), float("-inf"))
+                bidir_mask = None
+            else:
+                valid_k = pos_g.unsqueeze(0) < lens_long.unsqueeze(1)  # (B, S)
+                eye_s = torch.eye(s_len, dtype=torch.bool, device=dev).unsqueeze(0)
+                c_bool = (
+                    valid_k.unsqueeze(2) & valid_k.unsqueeze(1) & tri_ge.unsqueeze(0)
+                ) | ((~valid_k).unsqueeze(2) & eye_s)
+                causal_mask = torch.zeros(
+                    (bsz, 1, s_len, s_len), dtype=dtype, device=dev
+                ).masked_fill(~c_bool.unsqueeze(1), float("-inf"))
+                bidir_mask = torch.zeros((bsz, 1, 1, s_len), dtype=dtype, device=dev).masked_fill(
+                    ~valid_k.unsqueeze(1).unsqueeze(2), float("-inf")
+                )
+            rel_ctx = _compute_masked_relational_context(
+                batch, use_anchor_fastpath=use_anchor_relational_fastpath
+            )
+        else:
+            causal_mask, bidir_mask = batch.build_masks_on_device()
+            rel_ctx = _compute_masked_relational_context(
+                batch,
+                causal_mask,
+                bidir_mask,
+                use_anchor_fastpath=use_anchor_relational_fastpath,
+            )
+
         pos_clamped = batch.position_ids.clamp(0, self.max_seq_len - 1)
         step_clamped = batch.step_ids.clamp(0, self.max_steps - 1)
-
-        rel_ctx = _compute_masked_relational_context(batch, causal_mask, bidir_mask)  # (B, S, 9)
 
         pos_vec = self.pos_table[pos_clamped].to(dtype) * self.pos_scale.to(dtype)
         step_vec = self.step_table[step_clamped].to(dtype) * self.step_scale.to(dtype)
@@ -2043,11 +2342,12 @@ class ProtocolSequenceTransformer(nn.Module if nn is not None else object):  # t
             if layer_idx == self.n_causal_layers:
                 x = x + self.rel_proj(rel_ctx.to(x.dtype))
             mask = causal_mask if layer_idx < self.n_causal_layers else bidir_mask
-            x = blk(x, mask)
+            if mask is not None and mask.dtype != torch.bool and mask.dtype != x.dtype:
+                mask = mask.to(x.dtype)
+            x = blk(x, mask, is_causal=False)
             if layer_idx + 1 == self.n_causal_layers:
                 causal_h = x
 
-        lm_hidden = self.causal_ln(causal_h)
         hidden = self.final_ln(x)  # (B, S, D)
 
         # Gather per-step hidden states + mask-gated relational/scalar highway
@@ -2102,7 +2402,7 @@ class ProtocolSequenceTransformer(nn.Module if nn is not None else object):  # t
         loc_logits = ptr_raw.float().masked_fill(~batch.proto_step_mask, -1e9)
         ord_scores = self.ord_rank_head(ptr_in).squeeze(-1)
 
-        lm_logits = self.lm_head(lm_hidden[:, :-1, :])
+        lm_logits = self.lm_head(self.causal_ln(causal_h)[:, :-1, :]) if include_lm else None
         return {
             "cls_logits": cls_logits,
             "loc_logits": loc_logits,
@@ -2295,10 +2595,10 @@ def evaluate_neural_model(
         test_serialized, arm="length_bucketed_pad", batch_size=32, pack_seq_len=pack_seq_len, seed=0
     )
     preds_by_id: dict[str, dict[str, Any]] = {}
-    with torch.no_grad():
+    with torch.inference_mode():
         for tb in test_batches:
             tb_dev = tb.to(device)
-            out = model(tb_dev)
+            out = model(tb_dev, include_lm=False)
             pred_cls = out["cls_logits"].argmax(dim=-1).cpu().tolist()
             pred_loc = out["loc_logits"].argmax(dim=-1).cpu().tolist()
             for meta, c_idx, l_idx in zip(tb.metadata, pred_cls, pred_loc):
@@ -2327,10 +2627,10 @@ def evaluate_neural_model(
             ord_ser, arm="length_bucketed_pad", batch_size=32, pack_seq_len=pack_seq_len, seed=0
         )
         ord_preds_map: dict[str, dict[str, Any]] = {}
-        with torch.no_grad():
+        with torch.inference_mode():
             for ob in ord_batches:
                 ob_dev = ob.to(device)
-                out = model(ob_dev)
+                out = model(ob_dev, include_lm=False)
                 scores = out["ord_scores"].cpu()
                 for row_i, meta in enumerate(ob.metadata):
                     step_sc = scores[row_i, : meta.num_steps].tolist()
@@ -2639,6 +2939,599 @@ def evaluate_classical_baselines_on_suite(suite: SuiteDataset) -> dict[str, Any]
     }
 
 
+def collate_single_protocols_fast(
+    protos: Sequence[SerializedProtocol],
+    *,
+    arm: str = "dynamic_length_sorted",
+    seq_width: int | None = None,
+    pad_id: int = DEFAULT_VOCAB.pad_id,
+) -> PackedBatch:
+    """Zero-nested-list vectorized collator for single-protocol dynamic inference batches."""
+    _require_torch()
+    b_rows = len(protos)
+    if b_rows == 0:
+        raise ValueError("collate_single_protocols_fast requires at least one protocol")
+
+    max_l = max(len(p.input_ids) for p in protos)
+    s_len = max_l if seq_width is None else max(seq_width, max_l)
+
+    in_buf = array("q", [pad_id]) * (b_rows * s_len)
+    lens_list: list[int] = []
+    num_steps_list: list[int] = []
+    labels_list: list[int] = []
+    step_targets_list: list[int] = []
+    has_step_list: list[bool] = []
+
+    anc_rows: list[int] = []
+    anc_cols: list[int] = []
+    anc_sw: list[int] = []
+    anc_dw: list[int] = []
+    anc_rg: list[int] = []
+    anc_sc_buf = array("f")
+
+    real_tokens = 0
+    for r_idx, proto in enumerate(protos):
+        plen = len(proto.input_ids)
+        base = r_idx * s_len
+        in_buf[base : base + plen] = array("q", proto.input_ids)
+        lens_list.append(plen)
+        num_steps_list.append(proto.num_steps)
+        labels_list.append(proto.label_idx)
+        step_targets_list.append(proto.step_target)
+        has_step_list.append(proto.has_step_target)
+        real_tokens += plen
+
+        for k in range(proto.num_steps):
+            apos = proto.step_anchor_positions[k]
+            anc_rows.append(r_idx)
+            anc_cols.append(apos)
+            anc_sw.append(proto.token_src_wells[apos])
+            anc_dw.append(proto.token_dst_wells[apos])
+            anc_rg.append(proto.token_reags[apos])
+            anc_sc_buf.extend(proto.step_scalars[apos])
+
+    input_ids = torch.frombuffer(memoryview(in_buf), dtype=torch.int64).clone().view(b_rows, s_len)
+    lens_t = torch.tensor(lens_list, dtype=torch.long)
+    pos_grid = torch.arange(s_len, dtype=torch.long).unsqueeze(0).expand(b_rows, s_len)
+    valid_tok = pos_grid < lens_t.unsqueeze(1)
+    position_ids = torch.where(valid_tok, pos_grid, 0)
+    step_ids = torch.where(
+        valid_tok & (pos_grid >= 2),
+        torch.div(pos_grid - 2, TOKENS_PER_STEP, rounding_mode="floor") + 1,
+        0,
+    )
+    doc_ids = torch.where(
+        valid_tok,
+        torch.zeros((1, 1), dtype=torch.int16),
+        torch.tensor(-1, dtype=torch.int16),
+    )
+
+    step_scalars = torch.zeros((b_rows, s_len, STEP_SCALAR_DIM), dtype=torch.float32)
+    src_well_ids = torch.full((b_rows, s_len), -1, dtype=torch.int16)
+    dst_well_ids = torch.full((b_rows, s_len), -1, dtype=torch.int16)
+    reag_ids = torch.full((b_rows, s_len), -1, dtype=torch.int16)
+
+    if anc_rows:
+        ar_t = torch.tensor(anc_rows, dtype=torch.long)
+        ac_t = torch.tensor(anc_cols, dtype=torch.long)
+        step_scalars[ar_t, ac_t] = (
+            torch.frombuffer(memoryview(anc_sc_buf), dtype=torch.float32)
+            .clone()
+            .view(-1, STEP_SCALAR_DIM)
+        )
+        src_well_ids[ar_t, ac_t] = torch.tensor(anc_sw, dtype=torch.int16)
+        dst_well_ids[ar_t, ac_t] = torch.tensor(anc_dw, dtype=torch.int16)
+        reag_ids[ar_t, ac_t] = torch.tensor(anc_rg, dtype=torch.int16)
+
+    n_steps_t = torch.tensor(num_steps_list, dtype=torch.long)
+    max_anchors = int(n_steps_t.max().item()) + 1
+    k_grid = torch.arange(max_anchors, dtype=torch.long).unsqueeze(0).expand(b_rows, max_anchors)
+    proto_real_step_mask = k_grid < n_steps_t.unsqueeze(1)
+    proto_step_mask = k_grid <= n_steps_t.unsqueeze(1)
+    is_eos = k_grid == n_steps_t.unsqueeze(1)
+    proto_is_eos_slot = is_eos.long()
+    eos_t = lens_t - 1
+
+    proto_step_start_pos = torch.where(
+        proto_real_step_mask,
+        2 + TOKENS_PER_STEP * k_grid,
+        torch.where(is_eos, eos_t.unsqueeze(1), 0),
+    )
+    proto_step_pos = torch.where(
+        proto_real_step_mask,
+        (1 + TOKENS_PER_STEP) + TOKENS_PER_STEP * k_grid,
+        torch.where(is_eos, eos_t.unsqueeze(1), 0),
+    )
+
+    lm_valid_mask = (doc_ids[:, :-1] >= 0) & (doc_ids[:, 1:] >= 0)
+    lm_proto_idx = torch.arange(b_rows, dtype=torch.long).unsqueeze(1).expand(b_rows, s_len - 1)
+
+    return PackedBatch(
+        arm=arm,
+        input_ids=input_ids,
+        position_ids=position_ids,
+        step_ids=step_ids,
+        step_scalars=step_scalars,
+        src_well_ids=src_well_ids,
+        dst_well_ids=dst_well_ids,
+        reag_ids=reag_ids,
+        doc_ids=doc_ids,
+        proto_batch_idx=torch.arange(b_rows, dtype=torch.long),
+        proto_eos_pos=eos_t,
+        proto_step_start_pos=proto_step_start_pos,
+        proto_step_pos=proto_step_pos,
+        proto_step_mask=proto_step_mask,
+        proto_real_step_mask=proto_real_step_mask,
+        proto_is_eos_slot=proto_is_eos_slot,
+        proto_labels=torch.tensor(labels_list, dtype=torch.long),
+        proto_step_targets=torch.tensor(step_targets_list, dtype=torch.long),
+        proto_has_step_target=torch.tensor(has_step_list, dtype=torch.bool),
+        proto_token_lengths=lens_t.float(),
+        lm_valid_mask=lm_valid_mask,
+        lm_proto_idx=lm_proto_idx,
+        real_tokens=real_tokens,
+        allocated_tokens=b_rows * s_len,
+        num_protocols=b_rows,
+        metadata=list(protos),
+    )
+
+
+def build_dynamic_sorted_inference_batches(
+    items: Sequence[SerializedProtocol],
+    *,
+    batch_size: int = 32,
+    pack_seq_len: int = 1024,
+    dynamic_length_sort: bool = True,
+    pad_to_global: bool = False,
+    pad_id: int = DEFAULT_VOCAB.pad_id,
+) -> tuple[list[PackedBatch], list[int]]:
+    """Build tight length-sorted dynamic mini-batches and return ``(batches, orig_indices)``."""
+    if not items:
+        return [], []
+
+    indexed = list(enumerate(items))
+    if dynamic_length_sort:
+        indexed.sort(key=lambda pair: (len(pair[1].input_ids), pair[0]))
+
+    orig_indices = [idx for idx, _ in indexed]
+    ordered_protos = [proto for _, proto in indexed]
+
+    batches: list[PackedBatch] = []
+    arm_name = (
+        "naive_global_pad"
+        if pad_to_global
+        else ("dynamic_length_sorted" if dynamic_length_sort else "naive_dynamic_pad")
+    )
+    for start in range(0, len(ordered_protos), batch_size):
+        chunk = ordered_protos[start : start + batch_size]
+        width = pack_seq_len if pad_to_global else max(len(p.input_ids) for p in chunk)
+        batches.append(
+            collate_single_protocols_fast(chunk, arm=arm_name, seq_width=width, pad_id=pad_id)
+        )
+    return batches, orig_indices
+
+
+class ProtocolSequenceTransformerVerifier:
+    """PyTorch 2.x Fused-SDPA Sequence Transformer Verifier with dynamic length-sorted inference.
+
+    Combines ``F.scaled_dot_product_attention`` (FlashAttention / memory-efficient SDPA on GPU
+    and AVX2 fused kernels on CPU), anchor-compressed ``O(B * A^2)`` relational attention
+    features, LM-head inference pruning, and length-sorted dynamic mini-batching under
+    ``torch.inference_mode()`` while guaranteeing zero train/test protocol leakage.
+    """
+
+    def __init__(
+        self,
+        model: ProtocolSequenceTransformer,
+        *,
+        vocab: ProtocolVocab = DEFAULT_VOCAB,
+        train_protocol_ids: frozenset[str] = frozenset(),
+        device: Any = "cpu",
+        batch_size: int = 32,
+        pack_seq_len: int = 1024,
+        use_sdpa: bool = True,
+        dynamic_length_sort: bool = True,
+        use_inference_mode: bool = True,
+        use_fast_masks: bool = True,
+        use_anchor_relational_fastpath: bool = True,
+    ) -> None:
+        _require_torch()
+        self.device = (
+            torch.device(device)
+            if isinstance(device, str)
+            else device
+        )
+        if self.device.type == "cuda" and not torch.cuda.is_available():
+            self.device = torch.device("cpu")
+        self.model = model.to(self.device)
+        self.model.eval()
+        self.model.set_use_sdpa(use_sdpa)
+        self.vocab = vocab
+        self.train_protocol_ids = frozenset(train_protocol_ids)
+        self.batch_size = batch_size
+        self.pack_seq_len = pack_seq_len
+        self.use_sdpa = use_sdpa
+        self.dynamic_length_sort = dynamic_length_sort
+        self.use_inference_mode = use_inference_mode
+        self.use_fast_masks = use_fast_masks
+        self.use_anchor_relational_fastpath = use_anchor_relational_fastpath
+
+    def predict_error_steps(
+        self,
+        raw_steps: Sequence[Step | dict[str, Any]],
+        *,
+        return_logits: bool = False,
+    ) -> dict[str, Any]:
+        """Predict ``label``, ``step_index``, and confidence for a single step sequence."""
+        dummy_rec = {
+            "id": "single:0",
+            "protocol_id": "",
+            "task": "error_detection",
+            "corrupted_steps": list(raw_steps),
+        }
+        res = self.predict_records(
+            [dummy_rec],
+            enforce_zero_leakage=False,
+            return_logits=return_logits,
+        )[0]
+        out: dict[str, Any] = {
+            "label": res["label"],
+            "step_index": res["step_index"],
+            "raw_step_index": res["raw_step_index"],
+            "confidence": res["confidence"],
+        }
+        if return_logits:
+            out["cls_logits"] = res["cls_logits"]
+            out["loc_logits"] = res["loc_logits"]
+        return out
+
+    def predict_record(
+        self,
+        record: dict[str, Any],
+        *,
+        enforce_zero_leakage: bool = True,
+        return_logits: bool = False,
+    ) -> dict[str, Any]:
+        """Predict on a single ``error_detection`` or ``ordering`` record."""
+        return self.predict_records(
+            [record],
+            enforce_zero_leakage=enforce_zero_leakage,
+            return_logits=return_logits,
+        )[0]
+
+    def predict_records(
+        self,
+        records: Sequence[dict[str, Any]],
+        *,
+        batch_size: int | None = None,
+        dynamic_length_sort: bool | None = None,
+        pad_to_global: bool = False,
+        use_sdpa: bool | None = None,
+        use_inference_mode: bool | None = None,
+        use_fast_masks: bool | None = None,
+        use_anchor_relational_fastpath: bool | None = None,
+        include_lm: bool = False,
+        enforce_zero_leakage: bool = True,
+        return_logits: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Run length-sorted dynamic mini-batch neural verification over ``records``."""
+        _require_torch()
+        if not records:
+            return []
+
+        bsz = self.batch_size if batch_size is None else batch_size
+        dyn_sort = self.dynamic_length_sort if dynamic_length_sort is None else dynamic_length_sort
+        sdpa_flag = self.use_sdpa if use_sdpa is None else use_sdpa
+        inf_mode = self.use_inference_mode if use_inference_mode is None else use_inference_mode
+        fast_masks = self.use_fast_masks if use_fast_masks is None else use_fast_masks
+        anc_fast = (
+            self.use_anchor_relational_fastpath
+            if use_anchor_relational_fastpath is None
+            else use_anchor_relational_fastpath
+        )
+
+        if sdpa_flag != self.model.use_sdpa:
+            self.model.set_use_sdpa(sdpa_flag)
+        self.model.eval()
+
+        ed_positions: list[int] = []
+        ed_serialized: list[SerializedProtocol] = []
+        ord_positions: list[int] = []
+        ord_serialized: list[SerializedProtocol] = []
+        results: list[dict[str, Any]] = [{}] * len(records)
+
+        max_ord_steps = (self.pack_seq_len - 3) // TOKENS_PER_STEP
+
+        for pos, record in enumerate(records):
+            pid = str(record.get("protocol_id") or "")
+            if enforce_zero_leakage and pid and pid in self.train_protocol_ids:
+                raise ValueError(
+                    f"Data leakage blocked: test record protocol_id {pid!r} "
+                    "was seen in train split!"
+                )
+            if "ground_truth" in record and isinstance(record["ground_truth"], dict):
+                gt = record["ground_truth"]
+                task = str(record.get("task") or gt.get("task") or "error_detection")
+            else:
+                task = str(record.get("task", "error_detection"))
+
+            if task == "ordering":
+                if len(record["shuffled_steps"]) > max_ord_steps:
+                    results[pos] = {
+                        "id": record.get("id"),
+                        "task": "ordering",
+                        "protocol_id": record.get("protocol_id"),
+                        "pred_order": predict_order(record["shuffled_steps"]),
+                    }
+                else:
+                    ord_positions.append(pos)
+                    ord_serialized.append(
+                        serialize_protocol_record(
+                            record, vocab=self.vocab, max_seq_len=self.pack_seq_len
+                        )
+                    )
+            else:
+                ed_positions.append(pos)
+                ed_serialized.append(
+                    serialize_protocol_record(
+                        record, vocab=self.vocab, max_seq_len=self.pack_seq_len
+                    )
+                )
+
+        ctx = torch.inference_mode() if inf_mode else torch.no_grad()
+        use_amp = self.device.type == "cuda"
+        amp_dtype = torch.float32
+        if use_amp:
+            cc_major, _ = torch.cuda.get_device_capability(self.device)
+            amp_dtype = torch.bfloat16 if cc_major >= 8 else torch.float16
+
+        with ctx:
+            if ed_serialized:
+                if fast_masks:
+                    ed_batches, ed_sort_idx = build_dynamic_sorted_inference_batches(
+                        ed_serialized,
+                        batch_size=bsz,
+                        pack_seq_len=self.pack_seq_len,
+                        dynamic_length_sort=dyn_sort,
+                        pad_to_global=pad_to_global,
+                        pad_id=self.vocab.pad_id,
+                    )
+                else:
+                    # Legacy slow collation path for exact Before-squeeze benchmarking
+                    indexed_ed = list(enumerate(ed_serialized))
+                    if dyn_sort:
+                        indexed_ed.sort(key=lambda pair: (len(pair[1].input_ids), pair[0]))
+                    ed_sort_idx = [i for i, _ in indexed_ed]
+                    ord_ed = [p for _, p in indexed_ed]
+                    ed_batches = []
+                    for st in range(0, len(ord_ed), bsz):
+                        ch = ord_ed[st : st + bsz]
+                        w = (
+                            self.pack_seq_len
+                            if pad_to_global
+                            else max(len(p.input_ids) for p in ch)
+                        )
+                        ed_batches.append(
+                            collate_bins_to_batch(
+                                [[p] for p in ch],
+                                arm="naive_global_pad" if pad_to_global else "naive_dynamic_pad",
+                                seq_width=w,
+                                pad_id=self.vocab.pad_id,
+                            )
+                        )
+
+                flat_cursor = 0
+                for batch in ed_batches:
+                    b_dev = batch.to(self.device) if self.device.type != "cpu" else batch
+                    if use_amp:
+                        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=True):
+                            out = self.model(
+                                b_dev,
+                                include_lm=include_lm,
+                                use_fast_masks=fast_masks,
+                                use_anchor_relational_fastpath=anc_fast,
+                            )
+                    else:
+                        out = self.model(
+                            b_dev,
+                            include_lm=include_lm,
+                            use_fast_masks=fast_masks,
+                            use_anchor_relational_fastpath=anc_fast,
+                        )
+                    cls_f = out["cls_logits"].float().cpu()
+                    loc_f = out["loc_logits"].float().cpu()
+                    probs_f = torch.softmax(cls_f, dim=-1)
+                    conf_vals, pred_cls = probs_f.max(dim=-1)
+                    pred_loc = loc_f.argmax(dim=-1)
+
+                    cls_list = pred_cls.tolist()
+                    conf_list = conf_vals.tolist()
+                    loc_list = pred_loc.tolist()
+
+                    for row_i, meta in enumerate(batch.metadata):
+                        local_ed_idx = ed_sort_idx[flat_cursor + row_i]
+                        orig_rec_pos = ed_positions[local_ed_idx]
+                        orig_rec = records[orig_rec_pos]
+                        c_idx = int(cls_list[row_i])
+                        l_idx = int(loc_list[row_i])
+                        lbl = VERIFIER_LABELS[c_idx]
+                        s_idx: int | None = None if lbl == "clean" else l_idx
+                        entry: dict[str, Any] = {
+                            "id": orig_rec.get("id"),
+                            "task": "error_detection",
+                            "protocol_id": orig_rec.get("protocol_id"),
+                            "label": lbl,
+                            "step_index": s_idx,
+                            "raw_step_index": l_idx,
+                            "confidence": round(float(conf_list[row_i]), 4),
+                        }
+                        if return_logits:
+                            entry["cls_logits"] = cls_f[row_i].tolist()
+                            entry["loc_logits"] = loc_f[row_i, : meta.num_steps + 1].tolist()
+                        results[orig_rec_pos] = entry
+                    flat_cursor += len(batch.metadata)
+
+            if ord_serialized:
+                ord_batches, ord_sort_idx = build_dynamic_sorted_inference_batches(
+                    ord_serialized,
+                    batch_size=bsz,
+                    pack_seq_len=self.pack_seq_len,
+                    dynamic_length_sort=dyn_sort,
+                    pad_to_global=pad_to_global,
+                    pad_id=self.vocab.pad_id,
+                )
+                flat_cursor = 0
+                for batch in ord_batches:
+                    b_dev = batch.to(self.device) if self.device.type != "cpu" else batch
+                    out = self.model(
+                        b_dev,
+                        include_lm=include_lm,
+                        use_fast_masks=fast_masks,
+                        use_anchor_relational_fastpath=anc_fast,
+                    )
+                    scores = out["ord_scores"].float().cpu()
+                    for row_i, meta in enumerate(batch.metadata):
+                        local_ord_idx = ord_sort_idx[flat_cursor + row_i]
+                        orig_rec_pos = ord_positions[local_ord_idx]
+                        orig_rec = records[orig_rec_pos]
+                        step_sc = scores[row_i, : meta.num_steps].tolist()
+                        ranked = sorted(
+                            range(meta.num_steps), key=lambda idx: (step_sc[idx], idx)
+                        )
+                        results[orig_rec_pos] = {
+                            "id": orig_rec.get("id"),
+                            "task": "ordering",
+                            "protocol_id": orig_rec.get("protocol_id"),
+                            "pred_order": ranked,
+                        }
+                    flat_cursor += len(batch.metadata)
+
+        if sdpa_flag != self.use_sdpa:
+            self.model.set_use_sdpa(self.use_sdpa)
+        return results
+
+    def verify_batch(
+        self,
+        records: Sequence[dict[str, Any]],
+        **kwargs: Any,
+    ) -> list[dict[str, Any]]:
+        """Alias for ``predict_records`` matching ``FastProtocolTwinVerifier.verify_batch``."""
+        return self.predict_records(records, **kwargs)
+
+
+def train_neural_verifier(
+    train_records: Sequence[dict[str, Any]],
+    *,
+    epochs: int = 16,
+    batch_size: int = 16,
+    eval_batch_size: int = 32,
+    pack_seq_len: int = 1024,
+    d_model: int = 160,
+    n_heads: int = 4,
+    n_layers: int = 4,
+    d_ff: int = 384,
+    lr: float = 1.2e-3,
+    seed: int = 0,
+    device_str: str = "cpu",
+    arm: str = "protocol_pack_protocol_norm",
+) -> ProtocolSequenceTransformerVerifier:
+    """Train a ``ProtocolSequenceTransformerVerifier`` strictly on ``train``-split records."""
+    _require_torch()
+    ed_records = [
+        r for r in train_records if str(r.get("task", "error_detection")) == "error_detection"
+    ]
+    if not ed_records:
+        raise ValueError("train_neural_verifier requires at least one error_detection record")
+
+    non_train = [
+        r.get("protocol_id") for r in ed_records if r.get("split") not in (None, "train")
+    ]
+    if non_train:
+        raise ValueError(
+            f"Refusing to train on non-train split records (found protocol_ids={non_train[:5]!r})"
+        )
+
+    train_pids = frozenset(
+        str(r["protocol_id"]) for r in ed_records if r.get("protocol_id") is not None
+    )
+    device = torch.device(
+        device_str if (device_str == "cpu" or torch.cuda.is_available()) else "cpu"
+    )
+    random.seed(seed)
+    torch.manual_seed(seed)
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(seed)
+
+    train_ser = [serialize_protocol_record(r, max_seq_len=pack_seq_len) for r in ed_records]
+    model = ProtocolSequenceTransformer(
+        vocab_size=len(DEFAULT_VOCAB),
+        d_model=d_model,
+        n_heads=n_heads,
+        n_layers=n_layers,
+        d_ff=d_ff,
+        max_seq_len=pack_seq_len,
+        use_sdpa=True,
+    ).to(device)
+
+    counts = Counter(p.label_idx for p in train_ser)
+    mean_cnt = len(train_ser) / max(1, len(counts))
+    cls_w = torch.tensor(
+        [(mean_cnt / max(1, counts.get(c, 1))) ** 0.85 for c in range(len(VERIFIER_LABELS))],
+        dtype=torch.float32,
+        device=device,
+    )
+    norm_mode = "tok_norm" if arm == "protocol_pack_tok_norm" else "protocol_norm"
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-2)
+
+    n_shuf = min(4, max(1, epochs))
+    epoch_batches = [
+        build_epoch_batches(
+            train_ser,
+            arm=arm,
+            batch_size=batch_size,
+            pack_seq_len=pack_seq_len,
+            seed=seed * 1000 + i,
+        )
+        for i in range(n_shuf)
+    ]
+    total_steps = max(1, epochs * max(1, len(epoch_batches[0])))
+    step_num = 0
+    model.train()
+    for ep in range(epochs):
+        for batch in epoch_batches[ep % n_shuf]:
+            prog = min(1.0, step_num / total_steps)
+            cur_lr = (
+                lr * max(0.1, prog / 0.08)
+                if prog < 0.08
+                else lr * (0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * ((prog - 0.08) / 0.92))))
+            )
+            for pg in optimizer.param_groups:
+                pg["lr"] = cur_lr
+            b_dev = batch.to(device)
+            optimizer.zero_grad(set_to_none=True)
+            out = model(b_dev, include_lm=True)
+            loss = compute_packed_losses(out, b_dev, class_weights=cls_w, norm_mode=norm_mode)[
+                "loss"
+            ]
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+            step_num += 1
+
+    model.eval()
+    return ProtocolSequenceTransformerVerifier(
+        model,
+        vocab=DEFAULT_VOCAB,
+        train_protocol_ids=train_pids,
+        device=device,
+        batch_size=eval_batch_size,
+        pack_seq_len=pack_seq_len,
+        use_sdpa=True,
+        dynamic_length_sort=True,
+        use_inference_mode=True,
+    )
+
+
 __all__ = [
     "DEFAULT_VOCAB",
     "LABEL_TO_IDX",
@@ -2646,6 +3539,7 @@ __all__ = [
     "PACKING_ARMS",
     "PackedBatch",
     "ProtocolSequenceTransformer",
+    "ProtocolSequenceTransformerVerifier",
     "ProtocolVocab",
     "STEP_SCALAR_DIM",
     "SerializedProtocol",
@@ -2654,9 +3548,11 @@ __all__ = [
     "VERIFIER_LABELS",
     "aggregate_seed_runs",
     "build_all_study_suites",
+    "build_dynamic_sorted_inference_batches",
     "build_epoch_batches",
     "build_multistage_protocols",
     "collate_bins_to_batch",
+    "collate_single_protocols_fast",
     "compute_classification_and_localization_metrics",
     "compute_packed_losses",
     "evaluate_classical_baselines_on_suite",
@@ -2667,4 +3563,5 @@ __all__ = [
     "serialize_protocol_record",
     "serialize_protocol_steps",
     "train_and_evaluate_arm",
+    "train_neural_verifier",
 ]

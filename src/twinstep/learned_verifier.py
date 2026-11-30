@@ -11,13 +11,13 @@ installed in an external research environment.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 import importlib
 import math
 import random
-import statistics
 from typing import Any
 
 from twinstep.baseline import (
@@ -85,6 +85,22 @@ def _softmax(logits: Sequence[float]) -> list[float]:
     return [e / s for e in exps]
 
 
+def _leave_one_out_median(sorted_vals: Sequence[float], val: float) -> float:
+    """Compute exact median of ``sorted_vals`` with one copy of ``val`` removed in O(log M)."""
+    m = len(sorted_vals)
+    if m <= 1:
+        return 0.0
+    pos = bisect_left(sorted_vals, val)
+    rem_len = m - 1
+    half = rem_len >> 1
+    if rem_len & 1:
+        return sorted_vals[half] if half < pos else sorted_vals[half + 1]
+    i0 = half - 1
+    v0 = sorted_vals[i0] if i0 < pos else sorted_vals[i0 + 1]
+    v1 = sorted_vals[half] if half < pos else sorted_vals[half + 1]
+    return 0.5 * (v0 + v1)
+
+
 def _extract_protocol_and_step_features(
     raw_steps: Sequence[Step | dict[str, Any]],
 ) -> tuple[list[float], dict[str, list[tuple[int, float]]]]:
@@ -92,6 +108,10 @@ def _extract_protocol_and_step_features(
 
     Inspects ONLY the candidate ``raw_steps`` (never ``correct_steps`` or ``protocol_id``).
     """
+    rule_pred = predict_error(raw_steps)
+    rule_label = str(rule_pred["label"])
+    rule_idx = rule_pred["step_index"]
+
     parsed: list[Step | None] = []
     schema_fault: tuple[int, str] | None = None
     for idx, item in enumerate(raw_steps):
@@ -99,8 +119,7 @@ def _extract_protocol_and_step_features(
             try:
                 parsed.append(step_from_dict(item))
             except ValueError:
-                rule_hit = predict_error(raw_steps)
-                schema_fault = (idx, str(rule_hit["label"]))
+                schema_fault = (idx, rule_label)
                 parsed.append(None)
         else:
             parsed.append(item)
@@ -109,51 +128,58 @@ def _extract_protocol_and_step_features(
     n = len(raw_steps)
     default_plate = infer_default_plate(valid_steps) if valid_steps else "plate1"
 
-    rule_pred = predict_error(raw_steps)
-    rule_label = str(rule_pred["label"])
-    rule_idx = rule_pred["step_index"]
-
     violations = find_order_violations(valid_steps) if valid_steps else []
     deps = find_dependencies(valid_steps) if valid_steps else []
 
     # Group volumes by (step.type, source_prefix_or_kind) and per destination well
-    reagent_vols: dict[str, list[tuple[int, float]]] = defaultdict(list)
-    type_vols: dict[str, list[tuple[int, float]]] = defaultdict(list)
-    well_vols: dict[str, list[tuple[int, float]]] = defaultdict(list)
+    reagent_vols: dict[str, list[float]] = defaultdict(list)
+    type_vols: dict[str, list[float]] = defaultdict(list)
+    well_vols: dict[str, list[float]] = defaultdict(list)
     reagent_to_wells: dict[str, list[tuple[int, str]]] = defaultdict(list)
     all_assay_wells_order: list[str] = []
+    seen_assay_wells: set[str] = set()
     mix_wells: dict[str, list[int]] = defaultdict(list)
 
     for idx, st in enumerate(parsed):
         if isinstance(st, TransferStep):
             vul = _volume_in_ul(st.volume, st.unit)
-            type_vols["transfer"].append((idx, vul))
-            if not is_well_ref(st.source):
-                reagent_vols[st.source.lower()].append((idx, vul))
-            if is_well_ref(st.dest):
+            type_vols["transfer"].append(vul)
+            src_is_w = is_well_ref(st.source)
+            dst_is_w = is_well_ref(st.dest)
+            src_low = "" if src_is_w else st.source.lower()
+            if not src_is_w:
+                reagent_vols[src_low].append(vul)
+            if dst_is_w:
                 dw = canonical_well(st.dest, default_plate)
-                well_vols[dw].append((idx, vul))
-                if dw not in all_assay_wells_order:
+                well_vols[dw].append(vul)
+                if dw not in seen_assay_wells:
+                    seen_assay_wells.add(dw)
                     all_assay_wells_order.append(dw)
-                if not is_well_ref(st.source):
-                    reagent_to_wells[st.source.lower()].append((idx, dw))
-            if is_well_ref(st.source):
+                if not src_is_w:
+                    reagent_to_wells[src_low].append((idx, dw))
+            if src_is_w:
                 sw = canonical_well(st.source, default_plate)
-                well_vols[sw].append((idx, vul))
-                if sw not in all_assay_wells_order:
+                well_vols[sw].append(vul)
+                if sw not in seen_assay_wells:
+                    seen_assay_wells.add(sw)
                     all_assay_wells_order.append(sw)
         elif isinstance(st, MixStep):
             vul = _volume_in_ul(st.volume, st.unit)
-            type_vols["mix"].append((idx, vul))
+            type_vols["mix"].append(vul)
             if is_well_ref(st.well):
                 mw = canonical_well(st.well, default_plate)
-                well_vols[mw].append((idx, vul))
+                well_vols[mw].append(vul)
                 mix_wells[mw].append(idx)
-                if mw not in all_assay_wells_order:
+                if mw not in seen_assay_wells:
+                    seen_assay_wells.add(mw)
                     all_assay_wells_order.append(mw)
         elif isinstance(st, WashStep):
             vul = _volume_in_ul(st.volume, st.unit)
-            type_vols["wash"].append((idx, vul))
+            type_vols["wash"].append(vul)
+
+    sorted_reagent_vols = {k: sorted(vals) for k, vals in reagent_vols.items()}
+    sorted_type_vols = {k: sorted(vals) for k, vals in type_vols.items()}
+    sorted_well_vols = {k: sorted(vals) for k, vals in well_vols.items()}
 
     # Candidate step localization scores per fault family
     cand_scores: dict[str, list[tuple[int, float]]] = {lbl: [] for lbl in ALL_VERIFIER_LABELS}
@@ -192,28 +218,32 @@ def _extract_protocol_and_step_features(
                 cand_scores["wrong_unit"].append((idx, 4.0))
                 max_unit_flag = max(max_unit_flag, 0.8)
 
-            # Compare against same-reagent peers (if >= 2) or same-type peers
-            peers: list[float] = []
+            # Compare against same-reagent peers (if >= 2 total) or same-type peers in O(log M)
+            peer_sv: list[float] = []
             if isinstance(st, TransferStep) and not is_well_ref(st.source):
-                peers = [v for j, v in reagent_vols[st.source.lower()] if j != idx]
-            if not peers:
-                peers = [v for j, v in type_vols[st.type] if j != idx]
+                cand_sv = sorted_reagent_vols[st.source.lower()]
+                if len(cand_sv) >= 2:
+                    peer_sv = cand_sv
+            if not peer_sv:
+                cand_type_sv = sorted_type_vols[st.type]
+                if len(cand_type_sv) >= 2:
+                    peer_sv = cand_type_sv
 
             peer_ratio = 0.0
-            if peers and vul > 0:
-                med_peer = statistics.median(peers)
+            if peer_sv and vul > 0:
+                med_peer = _leave_one_out_median(peer_sv, vul)
                 if med_peer > 0:
                     peer_ratio = abs(math.log10(vul / med_peer))
             well_ratio = 0.0
-            w_other: list[float] = []
+            w_sv: list[float] = []
             if isinstance(st, TransferStep) and is_well_ref(st.dest):
                 dw = canonical_well(st.dest, default_plate)
-                w_other = [v for j, v in well_vols[dw] if j != idx]
+                w_sv = sorted_well_vols[dw]
             elif isinstance(st, MixStep) and is_well_ref(st.well):
                 mw = canonical_well(st.well, default_plate)
-                w_other = [v for j, v in well_vols[mw] if j != idx]
-            if w_other and vul > 0:
-                med_w = statistics.median(w_other)
+                w_sv = sorted_well_vols[mw]
+            if len(w_sv) >= 2 and vul > 0:
+                med_w = _leave_one_out_median(w_sv, vul)
                 if med_w > 0:
                     well_ratio = abs(math.log10(vul / med_w))
 
@@ -438,6 +468,18 @@ class LearnedProtocolVerifier:
             "confidence": pred["confidence"],
         }
 
+    def predict_records(
+        self,
+        records: Sequence[dict[str, Any]],
+        *,
+        enforce_zero_leakage: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Predict across a batch of records with zero-leakage protocol ID verification."""
+        return [
+            self.predict_record(rec, enforce_zero_leakage=enforce_zero_leakage)
+            for rec in records
+        ]
+
 
 def train_learned_verifier(
     train_records: Sequence[dict[str, Any]],
@@ -550,8 +592,15 @@ def train_learned_verifier(
     )
 
 
+from twinstep.neural_packing_study import (  # noqa: E402
+    ProtocolSequenceTransformerVerifier,
+    train_neural_verifier,
+)
+
 __all__ = [
     "ALL_VERIFIER_LABELS",
     "LearnedProtocolVerifier",
+    "ProtocolSequenceTransformerVerifier",
     "train_learned_verifier",
+    "train_neural_verifier",
 ]

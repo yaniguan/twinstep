@@ -1,6 +1,6 @@
 """twinstep: seeded-error twin generator for generic liquid-handling protocols."""
 
-from twinstep.baseline import predict_record
+from twinstep.baseline import FastProtocolTwinVerifier, predict_record, predict_records_batch
 from twinstep.evaluate import evaluate_records, normalize_error_label
 from twinstep.formats import (
     EXPORT_FORMATS,
@@ -29,7 +29,9 @@ from twinstep.interop import (
 )
 from twinstep.learned_verifier import (
     LearnedProtocolVerifier,
+    ProtocolSequenceTransformerVerifier,
     train_learned_verifier,
+    train_neural_verifier,
 )
 from twinstep.open_datasets import (
     OPEN_PROTOCOL_CATALOG,
@@ -64,6 +66,7 @@ __all__ = [
     "DatasetLicenseError",
     "ERROR_TYPES",
     "EXPORT_FORMATS",
+    "FastProtocolTwinVerifier",
     "IncubateStep",
     "LearnedProtocolVerifier",
     "MixStep",
@@ -71,6 +74,7 @@ __all__ = [
     "OPEN_PROTOCOL_CATALOG",
     "OrderingRecord",
     "Protocol",
+    "ProtocolSequenceTransformerVerifier",
     "ReadStep",
     "SPLIT_FILTERS",
     "TransferStep",
@@ -96,10 +100,12 @@ __all__ = [
     "load_protocol",
     "normalize_error_label",
     "predict_record",
+    "predict_records_batch",
     "strip_for_blind_eval",
     "synthesize_saboteur_records",
     "to_labfill_dict",
     "to_stepbot_dict",
     "train_learned_verifier",
+    "train_neural_verifier",
     "verify_dataset_governance",
 ]
