@@ -58,6 +58,8 @@ DEFAULT_MAX_INCUBATE_MIN: float = 4320.0
 _INF: float = float("inf")
 _MIN_WAVELENGTH_NM = 190
 _MAX_WAVELENGTH_NM = 1100
+# Wavelengths are packed as int32; anything above the read range stays out of range.
+_INT32_MAX = 2**31 - 1
 _EXTERNAL_PREFIXES = frozenset({"reservoir", "stock", "trough", "waste"})
 _VALID_READ_MODES_SET = frozenset(VALID_READ_MODES)
 
@@ -2594,7 +2596,10 @@ def compile_protocol_batch(
             if p_name not in plate_vocab:
                 plate_vocab[p_name] = len(plate_vocab)
 
-        n = cp.num_steps
+        # A schema error can stop compilation early, leaving the per-step columns
+        # shorter than ``num_steps``; only pack the columns that were compiled so
+        # the slice assignments below never resize the fixed-size buffers.
+        n = len(cp.op_codes)
         if n == 0:
             continue
         base = b_idx * max_s
@@ -2606,7 +2611,7 @@ def compile_protocol_batch(
         temp_buf[base : base + n] = array("d", cp.temperatures_c)
         tm_buf[base : base + n] = array("d", cp.times_val)
         tuc_buf[base : base + n] = array("i", cp.time_unit_codes)
-        wl_buf[base : base + n] = array("i", cp.wavelengths)
+        wl_buf[base : base + n] = array("i", (min(wl, _INT32_MAX) for wl in cp.wavelengths))
         stg_buf[base : base + n] = array("i", cp.stage_ids)
 
     return CompiledProtocolBatch(
