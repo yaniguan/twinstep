@@ -62,6 +62,17 @@ from twinstep.schema import (
 )
 from twinstep.splits import SPLIT_FILTERS, SplitName, assign_protocol_split
 
+
+def _resolve_llm_model(model: "str | None") -> str:
+    """Return the explicit model name, else ``$LLM_MODEL``; no vendor model is assumed."""
+    resolved = model or os.environ.get("LLM_MODEL")
+    if not resolved:
+        raise ValueError(
+            "No LLM model configured: pass model=... or set the LLM_MODEL environment variable."
+        )
+    return resolved
+
+
 SCHEMA_VERSION = "autolab-protocol-dag/v1"
 SOURCE_REPO = "twinstep"
 
@@ -1923,7 +1934,7 @@ class UrllibJSONSchemaLLMBackend:
         self.provider = provider
         self.timeout_s = timeout_s
         if provider == "openai":
-            self.model = model or "gpt-4o-mini"
+            self.model = _resolve_llm_model(model)
             self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
             self.base_url = (
                 base_url
@@ -1931,7 +1942,7 @@ class UrllibJSONSchemaLLMBackend:
                 or "https://api.openai.com/v1/chat/completions"
             )
         elif provider == "gemini":
-            self.model = model or "gemini-2.5-flash"
+            self.model = _resolve_llm_model(model)
             self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
             self.base_url = (
                 base_url
@@ -1939,7 +1950,7 @@ class UrllibJSONSchemaLLMBackend:
                 f"{self.model}:generateContent"
             )
         elif provider == "anthropic":
-            self.model = model or "claude-3-5-sonnet-latest"
+            self.model = _resolve_llm_model(model)
             self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
             self.base_url = base_url or "https://api.anthropic.com/v1/messages"
         else:
