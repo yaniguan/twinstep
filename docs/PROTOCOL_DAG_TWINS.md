@@ -80,7 +80,7 @@ Supported normalization rules:
 4. **Fail-Closed Ambiguity Gate**:
    - Vague inputs such as `"add a splash of buffer to A1"` or `"incubate plate1 briefly"` raise `VagueProtocolInputError` immediately rather than hallucinating numbers.
 5. **Pluggable `LLMBackend`**:
-   - Zero-dependency `UrllibJSONSchemaLLMBackend` supports OpenAI (`OPENAI_API_KEY`), Gemini (`GEMINI_API_KEY`), and Anthropic (`ANTHROPIC_API_KEY`) structured JSON-schema endpoints via `urllib.request`, with `OfflineDiscourseParserBackend` as the deterministic offline default. HTTP LLM backends have no default model: pass `model=...` (or `--model`) or set the `LLM_MODEL` environment variable.
+   - Zero-dependency `UrllibJSONSchemaLLMBackend` supports OpenAI (`OPENAI_API_KEY`), Gemini (`GEMINI_API_KEY`), and Anthropic (`ANTHROPIC_API_KEY`) structured JSON-schema endpoints via `urllib.request`, with `OfflineDiscourseParserBackend` as the deterministic offline default. HTTP LLM backends have no default model: pass `model=...` or set the `LLM_MODEL` environment variable.
 
 ---
 
