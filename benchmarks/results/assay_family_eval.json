@@ -1,0 +1,123 @@
+{
+  "benchmark": "assay_family_dilution_direction_invert",
+  "split": "test",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "train_family_twins": 6,
+  "test_family_twins": 9,
+  "test_family_protocols": [
+    "ic50_384well_serial_dilution",
+    "picogreen_dna_quant"
+  ],
+  "train_family_protocols": [
+    "dilution_series"
+  ],
+  "test_clean_records": 12,
+  "arms": {
+    "rule_baseline": {
+      "family_total": 9,
+      "clean_total": 12,
+      "clean_correct": 12,
+      "exact_label_correct": 0,
+      "detected": 9,
+      "step_index_in_reversed": 9,
+      "clean_accuracy": 1.0,
+      "detection_rate": 1.0,
+      "exact_label_accuracy": 0.0,
+      "balanced_detection": 1.0,
+      "balanced_exact": 0.0,
+      "predicted_labels": {
+        "swap_order": 9
+      },
+      "generic_test_seed0": {
+        "ed_correct": 41,
+        "ed_total": 72,
+        "balanced_accuracy": 0.6517,
+        "step_index_correct": 29,
+        "step_index_total": 60
+      }
+    },
+    "learned_stdlib_heldout": {
+      "family_total": 9,
+      "clean_total": 12,
+      "clean_correct": 12,
+      "exact_label_correct": 0,
+      "detected": 9,
+      "step_index_in_reversed": 9,
+      "clean_accuracy": 1.0,
+      "detection_rate": 1.0,
+      "exact_label_accuracy": 0.0,
+      "balanced_detection": 1.0,
+      "balanced_exact": 0.0,
+      "predicted_labels": {
+        "swap_order": 9
+      },
+      "generic_test_seed0": {
+        "ed_correct": 58,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8679,
+        "step_index_correct": 44,
+        "step_index_total": 60
+      }
+    },
+    "family_retrain": {
+      "family_total": 9,
+      "clean_total": 12,
+      "clean_correct": 12,
+      "exact_label_correct": 0,
+      "detected": 9,
+      "step_index_in_reversed": 9,
+      "clean_accuracy": 1.0,
+      "detection_rate": 1.0,
+      "exact_label_accuracy": 0.0,
+      "balanced_detection": 1.0,
+      "balanced_exact": 0.0,
+      "predicted_labels": {
+        "swap_order": 9
+      },
+      "generic_test_seed0": {
+        "ed_correct": 58,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8679,
+        "step_index_correct": 44,
+        "step_index_total": 60
+      }
+    },
+    "family_retrain_lineage": {
+      "family_total": 9,
+      "clean_total": 12,
+      "clean_correct": 12,
+      "exact_label_correct": 4,
+      "detected": 9,
+      "step_index_in_reversed": 9,
+      "clean_accuracy": 1.0,
+      "detection_rate": 1.0,
+      "exact_label_accuracy": 0.4444,
+      "balanced_detection": 1.0,
+      "balanced_exact": 0.6154,
+      "predicted_labels": {
+        "dilution_direction_invert": 4,
+        "swap_order": 5
+      },
+      "generic_test_seed0": {
+        "ed_correct": 58,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8679,
+        "step_index_correct": 44,
+        "step_index_total": 60
+      }
+    }
+  },
+  "criteria": {
+    "generic_balanced_baseline": 0.868,
+    "heldout_balanced_exact": 0.0,
+    "retrain_balanced_exact": 0.0,
+    "drop_points": 86.8,
+    "recovered_points": 0.0,
+    "success": false,
+    "kill_on_detection": true
+  }
+}

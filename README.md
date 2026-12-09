@@ -147,6 +147,22 @@ python benchmarks/run_protocol_packing_vs_padding.py --device cuda --epochs 18 -
 - **Cross-protocol leakage ablation**: Concatenating protocols without the 4D block-diagonal mask or `position_ids` reset (`naive_concat_unmasked`) leaks volumes, temperatures, well initializations, and `read` barriers across protocol boundaries, dropping 7-way Balanced Accuracy by `-5.9 pp` (`59.9%` vs `65.8%`) and Step Top-1 Localization by `-5.5 pp` (`63.7%` vs `69.2%`) on the heterogeneous suite (and `67.7%` vs `74.1%` on `structured_multistage` `iso_clock`).
 - **OBFD packing efficiency & `tok_norm` vs `protocol_norm`**: `protocol_pack_protocol_norm` cuts padding waste to `0.4%–0.9%` across all 3 suites (`2.34x–2.62x` faster than `naive_global_pad`, `2.3x–2.7x` lower peak VRAM `244.8–282.3 MB` than `length_bucketed_pad` `631.6–671.4 MB`), and outperforms `tok_norm` on Step Top-1 Localization across every suite (`74.1%` vs `69.8%` on `structured_multistage`, `67.9%` vs `61.6%` on `open_protocols`, and `69.9%` vs `62.1%` on `all_protocols_heterogeneous` under matched GPU wall-clock budgets) by preventing `100+`-step protocols from drowning out `6–12`-step protocols. Full 3-suite tables are in [`results/protocol_packing_vs_padding_gpu.md`](results/protocol_packing_vs_padding_gpu.md).
 
+#### 4. Localize-then-Repair (`benchmarks/results/repair_eval.json`)
+
+`twinstep.repair` adds a reference-blind rule repair head (per-type inverses: DAG reordering for `swap_order`, protocol-modal unit, peer-volume snap, canonical temperature / duration snap; no repair for `missing_step`) and a deterministic `repair_score` (`2` dependency-equivalent, `1` fault undone with secondary drift, `0` otherwise). Reproduce with `python benchmarks/run_repair_eval.py` (seeds `0..4`, 12 held-out `test` protocols):
+
+| Arm | Seed `0` dep.-equivalent (all `72`) | Seed `0` dep.-equivalent (faulty excl. `missing_step`) | 5-seed mean (faulty excl. `missing_step`) | Seed `0` mean `repair_score` |
+|---|---|---|---|---|
+| Copy input (do nothing) | `12/72` | `0/51` (`0.0%`) | `0.0%` | `0.333` |
+| Oracle (`original_value`) | `72/72` | `51/51` (`100.0%`) | `100.0%` | `2.000` |
+| Gold localization + rule repair | `51/72` | `39/51` (`76.5%`) | `79.5%` | `1.417` |
+| `learned_stdlib` localization + rule repair | `47/72` | `35/51` (`68.6%`) | `68.1%` | `1.306` |
+| Rule baseline localization + rule repair | `35/72` | `23/51` (`45.1%`) | `43.1%` | `0.972` |
+
+Per type at seed `0` with gold localization, rule repair restores `swap_order` `10/10`, `wrong_volume` `10/10`, `wrong_unit` `9/9`, `wrong_time` `10/10`, but `wrong_temperature` `0/12`: snapping to the nearest canonical temperature does not invert the injector's `+-25..85 C` shifts.
+
+`twinstep.assay_families` adds the `dilution_direction_invert` fault family (`python benchmarks/run_assay_family_eval.py`, `benchmarks/results/assay_family_eval.json`), and `twinstep.posttrain` + `scripts/train_rlvr_verifier.py` provide the split-isolated SFT/GRPO data path and verifiable reward for training a model verifier (`benchmarks/results/rlvr_reference_policies.json` holds the stdlib reference-policy rewards).
+
 ## How It Works
 
 ### Protocol Schema (`twinstep.schema`)

@@ -1,0 +1,100 @@
+{
+  "split_sizes": {
+    "sft_train": 624,
+    "rlvr_train": 624,
+    "rlvr_val": 24,
+    "rlvr_test": 72,
+    "rlvr_test_k2": 60
+  },
+  "reward": "label + step_index + dependency-equivalent repaired_steps (max 3)",
+  "policies": {
+    "rule_baseline_rule_repair": {
+      "rlvr_val": {
+        "records": 24,
+        "ed_correct": 14,
+        "ed_total": 24,
+        "ed_accuracy": 0.5833,
+        "balanced_accuracy": 0.6667,
+        "step_index_correct": 8,
+        "step_index_total": 20,
+        "step_index_accuracy": 0.4,
+        "repair_equivalent": 12,
+        "repair_total": 23,
+        "mean_reward": 1.5833,
+        "ed_ci95": [
+          0.375,
+          0.7917
+        ],
+        "step_index_ci95": [
+          0.2,
+          0.65
+        ]
+      },
+      "rlvr_test": {
+        "records": 72,
+        "ed_correct": 41,
+        "ed_total": 72,
+        "ed_accuracy": 0.5694,
+        "balanced_accuracy": 0.6517,
+        "step_index_correct": 29,
+        "step_index_total": 60,
+        "step_index_accuracy": 0.4833,
+        "repair_equivalent": 35,
+        "repair_total": 71,
+        "mean_reward": 1.625,
+        "ed_ci95": [
+          0.4583,
+          0.6806
+        ],
+        "step_index_ci95": [
+          0.3667,
+          0.6167
+        ]
+      }
+    },
+    "learned_stdlib_rule_repair": {
+      "rlvr_val": {
+        "records": 24,
+        "ed_correct": 17,
+        "ed_total": 24,
+        "ed_accuracy": 0.7083,
+        "balanced_accuracy": 0.6,
+        "step_index_correct": 13,
+        "step_index_total": 20,
+        "step_index_accuracy": 0.65,
+        "repair_equivalent": 13,
+        "repair_total": 19,
+        "mean_reward": 1.875,
+        "ed_ci95": [
+          0.5,
+          0.875
+        ],
+        "step_index_ci95": [
+          0.45,
+          0.85
+        ]
+      },
+      "rlvr_test": {
+        "records": 72,
+        "ed_correct": 58,
+        "ed_total": 72,
+        "ed_accuracy": 0.8056,
+        "balanced_accuracy": 0.8679,
+        "step_index_correct": 44,
+        "step_index_total": 60,
+        "step_index_accuracy": 0.7333,
+        "repair_equivalent": 47,
+        "repair_total": 66,
+        "mean_reward": 2.2361,
+        "ed_ci95": [
+          0.7083,
+          0.8889
+        ],
+        "step_index_ci95": [
+          0.6167,
+          0.85
+        ]
+      }
+    }
+  }
+}
