@@ -43,6 +43,7 @@ from twinstep.fast_twin import (
     _intern_location,
     _intern_plate_str,
     _resolve_bare_well_canon,
+    verify_multi_errors_fast,
 )
 from twinstep.injectors import (
     OrderingRecord,
@@ -3270,13 +3271,27 @@ class ProtocolSequenceTransformerVerifier:
                             record, vocab=self.vocab, max_seq_len=self.pack_seq_len
                         )
                     )
-            else:
+            elif task == "error_detection":
                 ed_positions.append(pos)
                 ed_serialized.append(
                     serialize_protocol_record(
                         record, vocab=self.vocab, max_seq_len=self.pack_seq_len
                     )
                 )
+            elif task == "multi_error_detection":
+                # The classifier head emits a single label, so multi-fault records
+                # use the symbolic scan, as ``FastProtocolTwinVerifier.verify_batch`` does.
+                mpred = verify_multi_errors_fast(record["corrupted_steps"])
+                results[pos] = {
+                    "id": record.get("id"),
+                    "task": "multi_error_detection",
+                    "protocol_id": record.get("protocol_id"),
+                    "labels": mpred["labels"],
+                    "step_indices": mpred["step_indices"],
+                    "reasons": mpred["reasons"],
+                }
+            else:
+                raise ValueError(f"unknown record task: {task!r}")
 
         ctx = torch.inference_mode() if inf_mode else torch.no_grad()
         use_amp = self.device.type == "cuda"
@@ -3437,19 +3452,18 @@ def train_neural_verifier(
 ) -> ProtocolSequenceTransformerVerifier:
     """Train a ``ProtocolSequenceTransformerVerifier`` strictly on ``train``-split records."""
     _require_torch()
+    non_train = [r.get("protocol_id") for r in train_records if r.get("split") != "train"]
+    if non_train:
+        raise ValueError(
+            "Refusing to train on records whose split is not 'train' "
+            f"(found protocol_ids={non_train[:5]!r})"
+        )
+
     ed_records = [
         r for r in train_records if str(r.get("task", "error_detection")) == "error_detection"
     ]
     if not ed_records:
         raise ValueError("train_neural_verifier requires at least one error_detection record")
-
-    non_train = [
-        r.get("protocol_id") for r in ed_records if r.get("split") not in (None, "train")
-    ]
-    if non_train:
-        raise ValueError(
-            f"Refusing to train on non-train split records (found protocol_ids={non_train[:5]!r})"
-        )
 
     train_pids = frozenset(
         str(r["protocol_id"]) for r in ed_records if r.get("protocol_id") is not None

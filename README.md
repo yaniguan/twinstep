@@ -163,6 +163,36 @@ Per type at seed `0` with gold localization, rule repair restores `swap_order` `
 
 `twinstep.assay_families` adds the `dilution_direction_invert` fault family (`python benchmarks/run_assay_family_eval.py`, `benchmarks/results/assay_family_eval.json`), and `twinstep.posttrain` + `scripts/train_rlvr_verifier.py` provide the split-isolated SFT/GRPO data path and verifiable reward for training a model verifier (`benchmarks/results/rlvr_reference_policies.json` holds the stdlib reference-policy rewards).
 
+## Duty Cycle, Time Padding & Co-Execution Trajectories
+
+`twinstep.coexec` times each step with a documented `TimingModel`:
+
+- Transfers, mixes and washes occupy the arm.
+- Incubations above room temperature become arm load, incubator hold and arm unload.
+- Reads use the plate reader.
+- Room-temperature holds stay on the bench.
+
+Each step is then given a time-padding class:
+
+- **`tight_window`**: a stop, quench, substrate or developer addition within the next few steps, or a short incubation read right away. The hold, the unload and those follow-up steps are scheduled as one coupled block, so the arm is reserved exactly at the deadline.
+- **`ramp`**: incubator door recovery or reader warm-up.
+- **`flexible_hold`**: holds of 1 h or more, or holds at 8 °C or below. This is where other protocols are interleaved.
+
+`coexecute` list-schedules several protocols on one arm, incubator, reader and deck, using the intra-protocol DAG from `find_dependencies`. An independent `check_trajectory` verifies:
+
+- precedence;
+- capacity;
+- tight-window coupling;
+- deck occupancy.
+
+It reports makespan, speed-up versus running the protocols one at a time, and arm utilization. Results export as `protocol-trajectory/v1` JSONL for sequence-model training.
+
+On the 24 examples, a single protocol keeps the arm busy a median of about 7% of its run (0.15% for the overnight luminescent viability assay, 71% for a plain dilution series). Interleaving duration-balanced triples gives speed-ups of 1.4x–2.7x:
+
+```bash
+twinstep coexec 'examples/*.json' --group-size 3 -o trajectories.jsonl
+```
+
 ## How It Works
 
 ### Protocol Schema (`twinstep.schema`)
