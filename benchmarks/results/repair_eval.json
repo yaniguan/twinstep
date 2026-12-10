@@ -1,0 +1,2262 @@
+{
+  "benchmark": "localize_then_repair",
+  "split": "test",
+  "test_protocol_count": 12,
+  "train_protocol_count": 8,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "repair_score_definition": "2 = dependency-equivalent to correct_steps; 1 = injected fault undone but another field or step drifts; 0 = otherwise (missing repair counts as 0)",
+  "per_seed": {
+    "0": {
+      "ed_records": 72,
+      "copy_input": {
+        "all": {
+          "total": 72,
+          "exact": 12,
+          "equivalent": 12,
+          "exact_rate": 0.1667,
+          "equivalent_rate": 0.1667,
+          "mean_repair_score": 0.3333
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 51,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_temperature": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          }
+        }
+      },
+      "oracle_original_value": {
+        "all": {
+          "total": 72,
+          "exact": 72,
+          "equivalent": 72,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 60,
+          "equivalent": 60,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 51,
+          "exact": 51,
+          "equivalent": 51,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "gold_loc_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 45,
+          "equivalent": 51,
+          "exact_rate": 0.625,
+          "equivalent_rate": 0.7083,
+          "mean_repair_score": 1.4167
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 33,
+          "equivalent": 39,
+          "exact_rate": 0.55,
+          "equivalent_rate": 0.65,
+          "mean_repair_score": 1.3
+        },
+        "faulty_excl_missing_step": {
+          "total": 51,
+          "exact": 33,
+          "equivalent": 39,
+          "exact_rate": 0.6471,
+          "equivalent_rate": 0.7647,
+          "mean_repair_score": 1.5294
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 4,
+            "equivalent": 10,
+            "exact_rate": 0.4,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "learned_stdlib_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 42,
+          "equivalent": 47,
+          "exact_rate": 0.5833,
+          "equivalent_rate": 0.6528,
+          "mean_repair_score": 1.3056
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 30,
+          "equivalent": 35,
+          "exact_rate": 0.5,
+          "equivalent_rate": 0.5833,
+          "mean_repair_score": 1.1667
+        },
+        "faulty_excl_missing_step": {
+          "total": 51,
+          "exact": 30,
+          "equivalent": 35,
+          "exact_rate": 0.5882,
+          "equivalent_rate": 0.6863,
+          "mean_repair_score": 1.3725
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 2,
+            "equivalent": 7,
+            "exact_rate": 0.2,
+            "equivalent_rate": 0.7,
+            "mean_repair_score": 1.4
+          },
+          "wrong_temperature": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 0.9,
+            "equivalent_rate": 0.9,
+            "mean_repair_score": 1.8
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "rule_baseline_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 30,
+          "equivalent": 35,
+          "exact_rate": 0.4167,
+          "equivalent_rate": 0.4861,
+          "mean_repair_score": 0.9722
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 18,
+          "equivalent": 23,
+          "exact_rate": 0.3,
+          "equivalent_rate": 0.3833,
+          "mean_repair_score": 0.7667
+        },
+        "faulty_excl_missing_step": {
+          "total": 51,
+          "exact": 18,
+          "equivalent": 23,
+          "exact_rate": 0.3529,
+          "equivalent_rate": 0.451,
+          "mean_repair_score": 0.902
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 2,
+            "equivalent": 7,
+            "exact_rate": 0.2,
+            "equivalent_rate": 0.7,
+            "mean_repair_score": 1.4
+          },
+          "wrong_temperature": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 2,
+            "equivalent": 2,
+            "exact_rate": 0.2,
+            "equivalent_rate": 0.2,
+            "mean_repair_score": 0.4
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 5,
+            "equivalent": 5,
+            "exact_rate": 0.5,
+            "equivalent_rate": 0.5,
+            "mean_repair_score": 1.0
+          }
+        }
+      },
+      "learned_stdlib_localization": {
+        "ed_correct": 58,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8679,
+        "step_index_correct": 44,
+        "step_index_total": 60
+      }
+    },
+    "1": {
+      "ed_records": 72,
+      "copy_input": {
+        "all": {
+          "total": 72,
+          "exact": 12,
+          "equivalent": 12,
+          "exact_rate": 0.1667,
+          "equivalent_rate": 0.1667,
+          "mean_repair_score": 0.3472
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0167
+        },
+        "faulty_excl_missing_step": {
+          "total": 48,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0208
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0909
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_unit": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_volume": {
+            "total": 8,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          }
+        }
+      },
+      "oracle_original_value": {
+        "all": {
+          "total": 72,
+          "exact": 72,
+          "equivalent": 72,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 60,
+          "equivalent": 60,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 48,
+          "exact": 48,
+          "equivalent": 48,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "gold_loc_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 44,
+          "equivalent": 50,
+          "exact_rate": 0.6111,
+          "equivalent_rate": 0.6944,
+          "mean_repair_score": 1.3889
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 32,
+          "equivalent": 38,
+          "exact_rate": 0.5333,
+          "equivalent_rate": 0.6333,
+          "mean_repair_score": 1.2667
+        },
+        "faulty_excl_missing_step": {
+          "total": 48,
+          "exact": 32,
+          "equivalent": 38,
+          "exact_rate": 0.6667,
+          "equivalent_rate": 0.7917,
+          "mean_repair_score": 1.5833
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 5,
+            "equivalent": 11,
+            "exact_rate": 0.4545,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "learned_stdlib_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 39,
+          "equivalent": 42,
+          "exact_rate": 0.5417,
+          "equivalent_rate": 0.5833,
+          "mean_repair_score": 1.1806
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 27,
+          "equivalent": 30,
+          "exact_rate": 0.45,
+          "equivalent_rate": 0.5,
+          "mean_repair_score": 1.0167
+        },
+        "faulty_excl_missing_step": {
+          "total": 48,
+          "exact": 27,
+          "equivalent": 30,
+          "exact_rate": 0.5625,
+          "equivalent_rate": 0.625,
+          "mean_repair_score": 1.2708
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 3,
+            "equivalent": 6,
+            "exact_rate": 0.2727,
+            "equivalent_rate": 0.5455,
+            "mean_repair_score": 1.1818
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 6,
+            "equivalent": 6,
+            "exact_rate": 0.6667,
+            "equivalent_rate": 0.6667,
+            "mean_repair_score": 1.3333
+          },
+          "wrong_unit": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "rule_baseline_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 27,
+          "equivalent": 30,
+          "exact_rate": 0.375,
+          "equivalent_rate": 0.4167,
+          "mean_repair_score": 0.8472
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 15,
+          "equivalent": 18,
+          "exact_rate": 0.25,
+          "equivalent_rate": 0.3,
+          "mean_repair_score": 0.6167
+        },
+        "faulty_excl_missing_step": {
+          "total": 48,
+          "exact": 15,
+          "equivalent": 18,
+          "exact_rate": 0.3125,
+          "equivalent_rate": 0.375,
+          "mean_repair_score": 0.7708
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 3,
+            "equivalent": 6,
+            "exact_rate": 0.2727,
+            "equivalent_rate": 0.5455,
+            "mean_repair_score": 1.1818
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 1,
+            "equivalent": 1,
+            "exact_rate": 0.1111,
+            "equivalent_rate": 0.1111,
+            "mean_repair_score": 0.2222
+          },
+          "wrong_unit": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 8,
+            "exact": 1,
+            "equivalent": 1,
+            "exact_rate": 0.125,
+            "equivalent_rate": 0.125,
+            "mean_repair_score": 0.25
+          }
+        }
+      },
+      "learned_stdlib_localization": {
+        "ed_correct": 59,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8785,
+        "step_index_correct": 44,
+        "step_index_total": 60
+      }
+    },
+    "2": {
+      "ed_records": 72,
+      "copy_input": {
+        "all": {
+          "total": 72,
+          "exact": 12,
+          "equivalent": 12,
+          "exact_rate": 0.1667,
+          "equivalent_rate": 0.1667,
+          "mean_repair_score": 0.3333
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_unit": {
+            "total": 8,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_volume": {
+            "total": 12,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          }
+        }
+      },
+      "oracle_original_value": {
+        "all": {
+          "total": 72,
+          "exact": 72,
+          "equivalent": 72,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 60,
+          "equivalent": 60,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 50,
+          "equivalent": 50,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "gold_loc_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 45,
+          "equivalent": 52,
+          "exact_rate": 0.625,
+          "equivalent_rate": 0.7222,
+          "mean_repair_score": 1.4444
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 33,
+          "equivalent": 40,
+          "exact_rate": 0.55,
+          "equivalent_rate": 0.6667,
+          "mean_repair_score": 1.3333
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 33,
+          "equivalent": 40,
+          "exact_rate": 0.66,
+          "equivalent_rate": 0.8,
+          "mean_repair_score": 1.6
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 3,
+            "equivalent": 10,
+            "exact_rate": 0.3,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "learned_stdlib_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 43,
+          "equivalent": 49,
+          "exact_rate": 0.5972,
+          "equivalent_rate": 0.6806,
+          "mean_repair_score": 1.3611
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 31,
+          "equivalent": 37,
+          "exact_rate": 0.5167,
+          "equivalent_rate": 0.6167,
+          "mean_repair_score": 1.2333
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 31,
+          "equivalent": 37,
+          "exact_rate": 0.62,
+          "equivalent_rate": 0.74,
+          "mean_repair_score": 1.48
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 3,
+            "equivalent": 9,
+            "exact_rate": 0.3,
+            "equivalent_rate": 0.9,
+            "mean_repair_score": 1.8
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 0.8,
+            "equivalent_rate": 0.8,
+            "mean_repair_score": 1.6
+          },
+          "wrong_unit": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "rule_baseline_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 30,
+          "equivalent": 36,
+          "exact_rate": 0.4167,
+          "equivalent_rate": 0.5,
+          "mean_repair_score": 1.0
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 18,
+          "equivalent": 24,
+          "exact_rate": 0.3,
+          "equivalent_rate": 0.4,
+          "mean_repair_score": 0.8
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 18,
+          "equivalent": 24,
+          "exact_rate": 0.36,
+          "equivalent_rate": 0.48,
+          "mean_repair_score": 0.96
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 10,
+            "exact": 3,
+            "equivalent": 9,
+            "exact_rate": 0.3,
+            "equivalent_rate": 0.9,
+            "mean_repair_score": 1.8
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 10,
+            "exact": 1,
+            "equivalent": 1,
+            "exact_rate": 0.1,
+            "equivalent_rate": 0.1,
+            "mean_repair_score": 0.2
+          },
+          "wrong_unit": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 12,
+            "exact": 6,
+            "equivalent": 6,
+            "exact_rate": 0.5,
+            "equivalent_rate": 0.5,
+            "mean_repair_score": 1.0
+          }
+        }
+      },
+      "learned_stdlib_localization": {
+        "ed_correct": 61,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8991,
+        "step_index_correct": 47,
+        "step_index_total": 60
+      }
+    },
+    "3": {
+      "ed_records": 72,
+      "copy_input": {
+        "all": {
+          "total": 72,
+          "exact": 12,
+          "equivalent": 12,
+          "exact_rate": 0.1667,
+          "equivalent_rate": 0.1667,
+          "mean_repair_score": 0.3333
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 8,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_temperature": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_unit": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_volume": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          }
+        }
+      },
+      "oracle_original_value": {
+        "all": {
+          "total": 72,
+          "exact": 72,
+          "equivalent": 72,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 60,
+          "equivalent": 60,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 50,
+          "equivalent": 50,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "swap_order": {
+            "total": 8,
+            "exact": 8,
+            "equivalent": 8,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "gold_loc_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 46,
+          "equivalent": 52,
+          "exact_rate": 0.6389,
+          "equivalent_rate": 0.7222,
+          "mean_repair_score": 1.4444
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 34,
+          "equivalent": 40,
+          "exact_rate": 0.5667,
+          "equivalent_rate": 0.6667,
+          "mean_repair_score": 1.3333
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 34,
+          "equivalent": 40,
+          "exact_rate": 0.68,
+          "equivalent_rate": 0.8,
+          "mean_repair_score": 1.6
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 8,
+            "exact": 2,
+            "equivalent": 8,
+            "exact_rate": 0.25,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 11,
+            "exact": 2,
+            "equivalent": 2,
+            "exact_rate": 0.1818,
+            "equivalent_rate": 0.1818,
+            "mean_repair_score": 0.3636
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 11,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 0.9091,
+            "equivalent_rate": 0.9091,
+            "mean_repair_score": 1.8182
+          }
+        }
+      },
+      "learned_stdlib_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 44,
+          "equivalent": 47,
+          "exact_rate": 0.6111,
+          "equivalent_rate": 0.6528,
+          "mean_repair_score": 1.3056
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 32,
+          "equivalent": 35,
+          "exact_rate": 0.5333,
+          "equivalent_rate": 0.5833,
+          "mean_repair_score": 1.1667
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 32,
+          "equivalent": 35,
+          "exact_rate": 0.64,
+          "equivalent_rate": 0.7,
+          "mean_repair_score": 1.4
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 8,
+            "exact": 2,
+            "equivalent": 5,
+            "exact_rate": 0.25,
+            "equivalent_rate": 0.625,
+            "mean_repair_score": 1.25
+          },
+          "wrong_temperature": {
+            "total": 11,
+            "exact": 2,
+            "equivalent": 2,
+            "exact_rate": 0.1818,
+            "equivalent_rate": 0.1818,
+            "mean_repair_score": 0.3636
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 7,
+            "equivalent": 7,
+            "exact_rate": 0.7778,
+            "equivalent_rate": 0.7778,
+            "mean_repair_score": 1.5556
+          },
+          "wrong_unit": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 11,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 0.9091,
+            "equivalent_rate": 0.9091,
+            "mean_repair_score": 1.8182
+          }
+        }
+      },
+      "rule_baseline_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 30,
+          "equivalent": 33,
+          "exact_rate": 0.4167,
+          "equivalent_rate": 0.4583,
+          "mean_repair_score": 0.9167
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 18,
+          "equivalent": 21,
+          "exact_rate": 0.3,
+          "equivalent_rate": 0.35,
+          "mean_repair_score": 0.7
+        },
+        "faulty_excl_missing_step": {
+          "total": 50,
+          "exact": 18,
+          "equivalent": 21,
+          "exact_rate": 0.36,
+          "equivalent_rate": 0.42,
+          "mean_repair_score": 0.84
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 8,
+            "exact": 2,
+            "equivalent": 5,
+            "exact_rate": 0.25,
+            "equivalent_rate": 0.625,
+            "mean_repair_score": 1.25
+          },
+          "wrong_temperature": {
+            "total": 11,
+            "exact": 2,
+            "equivalent": 2,
+            "exact_rate": 0.1818,
+            "equivalent_rate": 0.1818,
+            "mean_repair_score": 0.3636
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_unit": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 11,
+            "exact": 3,
+            "equivalent": 3,
+            "exact_rate": 0.2727,
+            "equivalent_rate": 0.2727,
+            "mean_repair_score": 0.5455
+          }
+        }
+      },
+      "learned_stdlib_localization": {
+        "ed_correct": 58,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8679,
+        "step_index_correct": 44,
+        "step_index_total": 60
+      }
+    },
+    "4": {
+      "ed_records": 72,
+      "copy_input": {
+        "all": {
+          "total": 72,
+          "exact": 12,
+          "equivalent": 12,
+          "exact_rate": 0.1667,
+          "equivalent_rate": 0.1667,
+          "mean_repair_score": 0.3333
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 49,
+          "exact": 0,
+          "equivalent": 0,
+          "exact_rate": 0.0,
+          "equivalent_rate": 0.0,
+          "mean_repair_score": 0.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          }
+        }
+      },
+      "oracle_original_value": {
+        "all": {
+          "total": 72,
+          "exact": 72,
+          "equivalent": 72,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 60,
+          "equivalent": 60,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "faulty_excl_missing_step": {
+          "total": 49,
+          "exact": 49,
+          "equivalent": 49,
+          "exact_rate": 1.0,
+          "equivalent_rate": 1.0,
+          "mean_repair_score": 2.0
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 11,
+            "equivalent": 11,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "gold_loc_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 44,
+          "equivalent": 52,
+          "exact_rate": 0.6111,
+          "equivalent_rate": 0.7222,
+          "mean_repair_score": 1.4444
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 32,
+          "equivalent": 40,
+          "exact_rate": 0.5333,
+          "equivalent_rate": 0.6667,
+          "mean_repair_score": 1.3333
+        },
+        "faulty_excl_missing_step": {
+          "total": 49,
+          "exact": 32,
+          "equivalent": 40,
+          "exact_rate": 0.6531,
+          "equivalent_rate": 0.8163,
+          "mean_repair_score": 1.6327
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 3,
+            "equivalent": 11,
+            "exact_rate": 0.2727,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 1,
+            "equivalent": 1,
+            "exact_rate": 0.1,
+            "equivalent_rate": 0.1,
+            "mean_repair_score": 0.2
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "learned_stdlib_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 40,
+          "equivalent": 44,
+          "exact_rate": 0.5556,
+          "equivalent_rate": 0.6111,
+          "mean_repair_score": 1.2222
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 28,
+          "equivalent": 32,
+          "exact_rate": 0.4667,
+          "equivalent_rate": 0.5333,
+          "mean_repair_score": 1.0667
+        },
+        "faulty_excl_missing_step": {
+          "total": 49,
+          "exact": 28,
+          "equivalent": 32,
+          "exact_rate": 0.5714,
+          "equivalent_rate": 0.6531,
+          "mean_repair_score": 1.3061
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 1,
+            "equivalent": 5,
+            "exact_rate": 0.0909,
+            "equivalent_rate": 0.4545,
+            "mean_repair_score": 0.9091
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 1,
+            "equivalent": 1,
+            "exact_rate": 0.1,
+            "equivalent_rate": 0.1,
+            "mean_repair_score": 0.2
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 7,
+            "equivalent": 7,
+            "exact_rate": 0.7778,
+            "equivalent_rate": 0.7778,
+            "mean_repair_score": 1.5556
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 10,
+            "equivalent": 10,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          }
+        }
+      },
+      "rule_baseline_rule_repair": {
+        "all": {
+          "total": 72,
+          "exact": 29,
+          "equivalent": 33,
+          "exact_rate": 0.4028,
+          "equivalent_rate": 0.4583,
+          "mean_repair_score": 0.9167
+        },
+        "faulty": {
+          "total": 60,
+          "exact": 17,
+          "equivalent": 21,
+          "exact_rate": 0.2833,
+          "equivalent_rate": 0.35,
+          "mean_repair_score": 0.7
+        },
+        "faulty_excl_missing_step": {
+          "total": 49,
+          "exact": 17,
+          "equivalent": 21,
+          "exact_rate": 0.3469,
+          "equivalent_rate": 0.4286,
+          "mean_repair_score": 0.8571
+        },
+        "per_error_type": {
+          "clean": {
+            "total": 12,
+            "exact": 12,
+            "equivalent": 12,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "missing_step": {
+            "total": 11,
+            "exact": 0,
+            "equivalent": 0,
+            "exact_rate": 0.0,
+            "equivalent_rate": 0.0,
+            "mean_repair_score": 0.0
+          },
+          "swap_order": {
+            "total": 11,
+            "exact": 1,
+            "equivalent": 5,
+            "exact_rate": 0.0909,
+            "equivalent_rate": 0.4545,
+            "mean_repair_score": 0.9091
+          },
+          "wrong_temperature": {
+            "total": 10,
+            "exact": 1,
+            "equivalent": 1,
+            "exact_rate": 0.1,
+            "equivalent_rate": 0.1,
+            "mean_repair_score": 0.2
+          },
+          "wrong_time": {
+            "total": 9,
+            "exact": 1,
+            "equivalent": 1,
+            "exact_rate": 0.1111,
+            "equivalent_rate": 0.1111,
+            "mean_repair_score": 0.2222
+          },
+          "wrong_unit": {
+            "total": 9,
+            "exact": 9,
+            "equivalent": 9,
+            "exact_rate": 1.0,
+            "equivalent_rate": 1.0,
+            "mean_repair_score": 2.0
+          },
+          "wrong_volume": {
+            "total": 10,
+            "exact": 5,
+            "equivalent": 5,
+            "exact_rate": 0.5,
+            "equivalent_rate": 0.5,
+            "mean_repair_score": 1.0
+          }
+        }
+      },
+      "learned_stdlib_localization": {
+        "ed_correct": 58,
+        "ed_total": 72,
+        "balanced_accuracy": 0.8679,
+        "step_index_correct": 41,
+        "step_index_total": 60
+      }
+    }
+  },
+  "seed_mean": {
+    "copy_input": {
+      "all": {
+        "equivalent_rate_mean": 0.1667,
+        "exact_rate_mean": 0.1667,
+        "mean_repair_score_mean": 0.3361
+      },
+      "faulty": {
+        "equivalent_rate_mean": 0.0,
+        "exact_rate_mean": 0.0,
+        "mean_repair_score_mean": 0.0033
+      },
+      "faulty_excl_missing_step": {
+        "equivalent_rate_mean": 0.0,
+        "exact_rate_mean": 0.0,
+        "mean_repair_score_mean": 0.0042
+      }
+    },
+    "oracle_original_value": {
+      "all": {
+        "equivalent_rate_mean": 1.0,
+        "exact_rate_mean": 1.0,
+        "mean_repair_score_mean": 2.0
+      },
+      "faulty": {
+        "equivalent_rate_mean": 1.0,
+        "exact_rate_mean": 1.0,
+        "mean_repair_score_mean": 2.0
+      },
+      "faulty_excl_missing_step": {
+        "equivalent_rate_mean": 1.0,
+        "exact_rate_mean": 1.0,
+        "mean_repair_score_mean": 2.0
+      }
+    },
+    "gold_loc_rule_repair": {
+      "all": {
+        "equivalent_rate_mean": 0.7139,
+        "exact_rate_mean": 0.6222,
+        "mean_repair_score_mean": 1.4278
+      },
+      "faulty": {
+        "equivalent_rate_mean": 0.6567,
+        "exact_rate_mean": 0.5467,
+        "mean_repair_score_mean": 1.3133
+      },
+      "faulty_excl_missing_step": {
+        "equivalent_rate_mean": 0.7945,
+        "exact_rate_mean": 0.6614,
+        "mean_repair_score_mean": 1.5891
+      }
+    },
+    "learned_stdlib_rule_repair": {
+      "all": {
+        "equivalent_rate_mean": 0.6361,
+        "exact_rate_mean": 0.5778,
+        "mean_repair_score_mean": 1.275
+      },
+      "faulty": {
+        "equivalent_rate_mean": 0.5633,
+        "exact_rate_mean": 0.4933,
+        "mean_repair_score_mean": 1.13
+      },
+      "faulty_excl_missing_step": {
+        "equivalent_rate_mean": 0.6809,
+        "exact_rate_mean": 0.5964,
+        "mean_repair_score_mean": 1.3659
+      }
+    },
+    "rule_baseline_rule_repair": {
+      "all": {
+        "equivalent_rate_mean": 0.4639,
+        "exact_rate_mean": 0.4056,
+        "mean_repair_score_mean": 0.9306
+      },
+      "faulty": {
+        "equivalent_rate_mean": 0.3567,
+        "exact_rate_mean": 0.2867,
+        "mean_repair_score_mean": 0.7167
+      },
+      "faulty_excl_missing_step": {
+        "equivalent_rate_mean": 0.4309,
+        "exact_rate_mean": 0.3465,
+        "mean_repair_score_mean": 0.866
+      }
+    }
+  },
+  "criteria": {
+    "success_threshold_equivalent_excl_missing": 0.5,
+    "kill_threshold_gold_loc_equivalent_excl_missing": 0.4,
+    "seed0_learned_equivalent_excl_missing": 0.6863,
+    "seed0_gold_loc_equivalent_excl_missing": 0.7647,
+    "learned_beats_copy_every_seed": true,
+    "success": true,
+    "kill": false
+  }
+}

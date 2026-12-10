@@ -1,0 +1,23 @@
+{
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "lora": {"r": 16, "alpha": 32, "dropout": 0.05, "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"]},
+  "data": {
+    "train_seeds": [0, 1, 2, 3, 4, 5],
+    "train_n_twins": 12,
+    "val_seeds": [0],
+    "test_seed": 0,
+    "test_n_twins": 5
+  },
+  "sft": {"epochs": 2, "learning_rate": 0.0002, "batch_size": 4, "grad_accum": 4, "max_seq_len": 2048},
+  "grpo": {
+    "epochs": 1,
+    "learning_rate": 0.00001,
+    "num_generations": 8,
+    "max_completion_length": 1024,
+    "batch_size": 8,
+    "beta": 0.04,
+    "clean_false_positive_penalty": 0.0
+  },
+  "eval": {"generation_seeds": [0, 1, 2, 3, 4], "temperature": 0.7, "max_new_tokens": 1024},
+  "output_dir": "runs/rlvr_verifier"
+}
