@@ -147,6 +147,36 @@ python benchmarks/run_protocol_packing_vs_padding.py --device cuda --epochs 18 -
 - **Cross-protocol leakage ablation**: Concatenating protocols without the 4D block-diagonal mask or `position_ids` reset (`naive_concat_unmasked`) leaks volumes, temperatures, well initializations, and `read` barriers across protocol boundaries, dropping 7-way Balanced Accuracy by `-5.9 pp` (`59.9%` vs `65.8%`) and Step Top-1 Localization by `-5.5 pp` (`63.7%` vs `69.2%`) on the heterogeneous suite (and `67.7%` vs `74.1%` on `structured_multistage` `iso_clock`).
 - **OBFD packing efficiency & `tok_norm` vs `protocol_norm`**: `protocol_pack_protocol_norm` cuts padding waste to `0.4%–0.9%` across all 3 suites (`2.34x–2.62x` faster than `naive_global_pad`, `2.3x–2.7x` lower peak VRAM `244.8–282.3 MB` than `length_bucketed_pad` `631.6–671.4 MB`), and outperforms `tok_norm` on Step Top-1 Localization across every suite (`74.1%` vs `69.8%` on `structured_multistage`, `67.9%` vs `61.6%` on `open_protocols`, and `69.9%` vs `62.1%` on `all_protocols_heterogeneous` under matched GPU wall-clock budgets) by preventing `100+`-step protocols from drowning out `6–12`-step protocols. Full 3-suite tables are in [`results/protocol_packing_vs_padding_gpu.md`](results/protocol_packing_vs_padding_gpu.md).
 
+## Duty Cycle, Time Padding & Co-Execution Trajectories
+
+`twinstep.coexec` times each step with a documented `TimingModel`:
+
+- Transfers, mixes and washes occupy the arm.
+- Incubations above room temperature become arm load, incubator hold and arm unload.
+- Reads use the plate reader.
+- Room-temperature holds stay on the bench.
+
+Each step is then given a time-padding class:
+
+- **`tight_window`**: a stop, quench, substrate or developer addition within the next few steps, or a short incubation read right away. The hold, the unload and those follow-up steps are scheduled as one coupled block, so the arm is reserved exactly at the deadline.
+- **`ramp`**: incubator door recovery or reader warm-up.
+- **`flexible_hold`**: holds of 1 h or more, or holds at 8 °C or below. This is where other protocols are interleaved.
+
+`coexecute` list-schedules several protocols on one arm, incubator, reader and deck, using the intra-protocol DAG from `find_dependencies`. An independent `check_trajectory` verifies:
+
+- precedence;
+- capacity;
+- tight-window coupling;
+- deck occupancy.
+
+It reports makespan, speed-up versus running the protocols one at a time, and arm utilization. Results export as `protocol-trajectory/v1` JSONL for sequence-model training.
+
+On the 24 examples, a single protocol keeps the arm busy a median of about 7% of its run (0.15% for the overnight luminescent viability assay, 71% for a plain dilution series). Interleaving duration-balanced triples gives speed-ups of 1.4x–2.7x:
+
+```bash
+twinstep coexec 'examples/*.json' --group-size 3 -o trajectories.jsonl
+```
+
 ## How It Works
 
 ### Protocol Schema (`twinstep.schema`)

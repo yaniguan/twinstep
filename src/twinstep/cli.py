@@ -145,6 +145,34 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_coexec(args: argparse.Namespace) -> int:
+    from twinstep.coexec import coexecute, group_protocols, write_jsonl
+    from twinstep.schema import load_protocol
+
+    protocols = {}
+    for path in _expand_protocol_paths(args.protocols):
+        proto = load_protocol(path)
+        protocols[proto.protocol_id] = proto.steps
+    groups = group_protocols(protocols, args.group_size, grouping=args.grouping)
+    results = [
+        coexecute(
+            {n: protocols[n] for n in group},
+            deck_slots=args.deck_slots,
+            trajectory_id=f"traj_{k:04d}",
+        )
+        for k, group in enumerate(groups)
+    ]
+    if args.output:
+        write_jsonl(results, args.output)
+    summary = [
+        {"trajectory_id": r.trajectory_id, "protocol_ids": r.protocol_ids,
+         **{k: v for k, v in r.metrics.items() if k != "per_protocol"}}
+        for r in results
+    ]
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Create the top-level twinstep argument parser."""
     parser = argparse.ArgumentParser(
@@ -243,6 +271,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ev.add_argument("--json", action="store_true", help="Print metrics as JSON.")
     ev.set_defaults(func=_cmd_eval)
+
+    co = sub.add_parser(
+        "coexec",
+        help="Interleave protocols on one arm/deck with time padding; report duty cycle.",
+    )
+    co.add_argument("protocols", nargs="+", help="Input protocol JSON or YAML files (or globs).")
+    co.add_argument(
+        "--group-size", type=int, default=3, help="Protocols per trajectory (default: 3)."
+    )
+    co.add_argument(
+        "--grouping",
+        choices=("duration_balanced", "ordered"),
+        default="duration_balanced",
+        help="How protocols are grouped (default: duration_balanced).",
+    )
+    co.add_argument(
+        "--deck-slots", type=int, default=6, help="Plate positions on the deck (default: 6)."
+    )
+    co.add_argument(
+        "-o", "--output", default=None, help="Write protocol-trajectory/v1 JSONL here."
+    )
+    co.set_defaults(func=_cmd_coexec)
 
     return parser
 
