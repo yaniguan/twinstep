@@ -24,7 +24,13 @@ import random
 import statistics
 from typing import Any, Protocol
 
-from twinstep.evaluate import _multiset_prf, _safe_f1, _score_repair, evaluate_records, normalize_error_label
+from twinstep.evaluate import (
+    _multiset_prf,
+    _safe_f1,
+    _score_repair,
+    evaluate_records,
+    normalize_error_label,
+)
 from twinstep.formats import format_records, parse_completion_payload
 from twinstep.injectors import generate_dataset
 from twinstep.repair import rule_repair_steps
@@ -146,8 +152,10 @@ def verifiable_reward(
         or isinstance(ground_truth.get("labels"), list)
     )
     if is_multi:
-        raw_gold_labels = ground_truth.get("labels") if isinstance(ground_truth.get("labels"), list) else []
-        raw_gold_indices = ground_truth.get("step_indices") if isinstance(ground_truth.get("step_indices"), list) else []
+        gt_labels = ground_truth.get("labels")
+        raw_gold_labels: list[Any] = gt_labels if isinstance(gt_labels, list) else []
+        gt_indices = ground_truth.get("step_indices")
+        raw_gold_indices: list[Any] = gt_indices if isinstance(gt_indices, list) else []
         gold_labels = [
             lbl for x in raw_gold_labels if (lbl := normalize_error_label(x)[0]) is not None
         ]
@@ -157,8 +165,10 @@ def verifiable_reward(
             if normalize_error_label(lbl)[0] is not None and _is_strict_int(idx)
         ]
 
-        raw_pred_labels = parsed.get("labels") if isinstance(parsed.get("labels"), list) else []
-        raw_pred_indices = parsed.get("step_indices") if isinstance(parsed.get("step_indices"), list) else []
+        pred_labels_raw = parsed.get("labels")
+        raw_pred_labels: list[Any] = pred_labels_raw if isinstance(pred_labels_raw, list) else []
+        pred_indices_raw = parsed.get("step_indices")
+        raw_pred_indices: list[Any] = pred_indices_raw if isinstance(pred_indices_raw, list) else []
         pred_labels = [
             lbl for x in raw_pred_labels if (lbl := normalize_error_label(x)[0]) is not None
         ]

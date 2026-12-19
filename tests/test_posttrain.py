@@ -143,6 +143,21 @@ def test_verifiable_reward_compound_fault_k2(data: dict) -> None:  # type: ignor
         assert r_deg["step_index"] == 0.0
 
     single_gt = {"label": "wrong_temperature", "step_index": 1}
-    assert verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": True})["step_index"] == 0.0
-    assert verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": 1.0})["step_index"] == 0.0
-    assert verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": 1})["step_index"] == 1.0
+    assert (
+        verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": True})[
+            "step_index"
+        ]
+        == 0.0
+    )
+    assert (
+        verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": 1.0})[
+            "step_index"
+        ]
+        == 0.0
+    )
+    assert (
+        verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": 1})[
+            "step_index"
+        ]
+        == 1.0
+    )
