@@ -82,8 +82,14 @@ def test_reference_policy_scoring_and_verdict(data: dict) -> None:  # type: igno
     assert lo <= res["ed_accuracy"] <= hi
     assert trained_verifier_verdict([res])["verdict"] == "insufficient_seeds"
     assert trained_verifier_verdict([res] * 3)["verdict"] == "no_win"
-    win = dict(res, ed_accuracy=0.9)
-    assert trained_verifier_verdict([win] * 3)["verdict"] == "success"
+    win = dict(res, ed_accuracy=0.9, step_index_accuracy=0.80, balanced_accuracy=0.85)
+    assert trained_verifier_verdict([win] * 3, baseline_balanced=0.75)["verdict"] == "success"
+    mixed = dict(res, ed_accuracy=0.40, step_index_accuracy=0.75)
+    assert trained_verifier_verdict([mixed] * 3)["verdict"] == "no_win"
+    tiny_gain = dict(res, ed_accuracy=59 / 72, step_index_accuracy=0.70)
+    assert trained_verifier_verdict([tiny_gain] * 3)["verdict"] == "no_win"
+    always_err = dict(res, ed_accuracy=0.85, step_index_accuracy=0.78, balanced_accuracy=0.0)
+    assert trained_verifier_verdict([always_err] * 3, baseline_balanced=0.70)["verdict"] == "no_win"
     tie = dict(res, ed_accuracy=0.80, step_index_accuracy=0.72)
     assert trained_verifier_verdict([tie] * 3)["verdict"] == "kill"
 
@@ -112,3 +118,31 @@ def test_script_export_and_grpo_reward(tmp_path: Path) -> None:
     assert reward([first["prompt"]], [comp], [json.dumps(gt)]) == [2.0]
     chat = [[{"role": "assistant", "content": comp}]]
     assert reward([first["prompt"]], chat, [json.dumps(gt)]) == [2.0]
+
+
+def test_verifiable_reward_compound_fault_k2(data: dict) -> None:  # type: ignore[type-arg]
+    """Issue #50: oracle on rlvr_test_k2 gets max reward; literal None gets 0 for label/indices."""
+    k2 = data["rlvr_test_k2"]
+    assert len(k2) == 60
+    for rec in k2:
+        gt = rec["ground_truth"]
+        oracle = {
+            "labels": gt["labels"],
+            "step_indices": gt["step_indices"],
+            "repaired_steps": gt["correct_steps"],
+        }
+        r_oracle = verifiable_reward(gt, oracle)
+        assert r_oracle["label"] == 1.0
+        assert r_oracle["step_index"] == 1.0
+        assert r_oracle["repair"] == 1.0
+        assert r_oracle["total"] == 3.0
+
+        degenerate = {"label": "None", "repaired_steps": rec.get("corrupted_steps", [])}
+        r_deg = verifiable_reward(gt, degenerate)
+        assert r_deg["label"] == 0.0
+        assert r_deg["step_index"] == 0.0
+
+    single_gt = {"label": "wrong_temperature", "step_index": 1}
+    assert verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": True})["step_index"] == 0.0
+    assert verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": 1.0})["step_index"] == 0.0
+    assert verifiable_reward(single_gt, {"label": "wrong_temperature", "step_index": 1})["step_index"] == 1.0
