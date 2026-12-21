@@ -238,3 +238,34 @@ def test_protocol_to_fuzzy_twin_ir_and_lean_module_emission(tmp_path: Path) -> N
             check=False,
         )
         assert proc.returncode == 0, f"Emitted Lean check failed:\n{proc.stdout}\n{proc.stderr}"
+
+
+def test_twin_fuzzy_lexicon_v1_alignment_and_vague_terms() -> None:
+    from twinstep.protocol_dag import check_vague_protocol_text
+
+    expected = {
+        "~coldRoom": (20, 35, 50, 80),
+        "~onIce": (0, 0, 20, 40),
+        "~briefly": (10, 20, 45, 90),
+        "~brieflyWash": (10, 20, 45, 90),
+        "~brieflyDry": (180, 600, 900, 1200),
+        "~brieflySpin": (2, 5, 10, 15),
+        "~quickly": (0, 5, 15, 30),
+        "~warm": (300, 350, 420, 500),
+    }
+    for key, bounds in expected.items():
+        val = TWIN_FUZZY_LEXICON[key]
+        assert val.is_well_formed()
+        assert (val.supp_lo, val.core_lo, val.core_hi, val.supp_hi) == bounds
+    assert TWIN_FUZZY_LEXICON["~briefly"].label == "~brieflyWash"
+
+    for phrase in (
+        "Add a dash of HCl",
+        "Add a scoop of NaCl",
+        "Add a spatula tip of catalyst",
+        "Top up water q.s. to 10 mL",
+        "Add buffer enough to cover the gel",
+        "Add reagent as needed",
+        "Add unmeasured buffer",
+    ):
+        assert check_vague_protocol_text(phrase) is not None, f"Missed vague phrase: {phrase}"

@@ -175,9 +175,17 @@ class FuzzyVal:
 
 TWIN_FUZZY_LEXICON: dict[str, FuzzyVal] = {
     "~roomTemp": FuzzyVal(180, 210, 240, 270, label="~roomTemp"),
+    "~coldRoom": FuzzyVal(20, 35, 50, 80, label="~coldRoom"),
+    "~onIce": FuzzyVal(0, 0, 20, 40, label="~onIce"),
     "~body37C": FuzzyVal(365, 368, 372, 375, label="~body37C"),
     "~overnight": FuzzyVal(28_800, 43_200, 50_400, 64_800, label="~overnight"),
-    "~briefly": FuzzyVal(15, 30, 60, 120, label="~briefly"),
+    # Aligned with auto-lab catalog/fuzzy_lexicon_v1.json (was (15, 30, 60, 120)).
+    "~briefly": FuzzyVal(10, 20, 45, 90, label="~brieflyWash"),
+    "~brieflyWash": FuzzyVal(10, 20, 45, 90, label="~brieflyWash"),
+    "~brieflyDry": FuzzyVal(180, 600, 900, 1200, label="~brieflyDry"),
+    "~brieflySpin": FuzzyVal(2, 5, 10, 15, label="~brieflySpin"),
+    "~quickly": FuzzyVal(0, 5, 15, 30, label="~quickly"),
+    "~warm": FuzzyVal(300, 350, 420, 500, label="~warm"),
     "~gently": FuzzyVal(40, 80, 160, 240, label="~gently"),
     "~vigorously": FuzzyVal(800, 1200, 1800, 2500, label="~vigorously"),
 }
