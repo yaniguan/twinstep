@@ -29,7 +29,7 @@ Full code-level architecture, dependency/injector rules, benchmark tables, and h
 
 - **Object**: Deterministic, stdlib-only twin generator, reference-blind rule checker, zero-leakage graph-feature fault localizer, and evaluator for liquid-handling protocol **error detection**, **compound multi-fault localization**, **error repair**, and **step ordering**.
 - **Data**: Validated 5-step JSON/YAML schema (`transfer`, `mix`, `incubate`, `wash`, `read`) supporting 96- and 384-well plates (`A1..P24` and zero-padded `A01..P24`), 7 validated optical/imaging read modes, and **24 MIT-licensed bundled protocols** partitioned whole-protocol into **8 `train`**, **4 `val`**, and **12 held-out `test`** assays, plus adapters for 4 public wet-lab corpora (`wlp`, `bioprobench`, `bioplanner`, `opentrons`).
-- **Model**: Cached transitive-reduced well liquid-flow (RAW + WAR) + plate-barrier dependency DAG (`twinstep.dependencies`), 6 seeded single/multi-fault injectors (`swap_order`, `wrong_volume`, `wrong_unit`, `missing_step`, `wrong_temperature`, `wrong_time`), a per-well dataflow rule checker + DAG topological ordering baseline (`twinstep.baseline`), and a 26-feature relational/bipartite-symmetry multinomial logistic fault localizer (`twinstep.learned_verifier`).
+- **Model**: Cached transitive-reduced well liquid-flow (RAW + WAR) + plate-barrier dependency DAG (`twinstep.dependencies`), 6 seeded single/multi-fault injectors (`swap_order`, `wrong_volume`, `wrong_unit`, `missing_step`, `wrong_temperature`, `wrong_time`), a per-well dataflow rule checker + DAG topological ordering baseline (`twinstep.baseline`), and a 35-feature relational/bipartite-symmetry multinomial logistic fault localizer (`twinstep.learned_verifier`).
 - **Post-Training Exports & Optional Neural Packing Study**: Exports `raw`, `dpo`, `mpo`, `gdpo`, `sft`, and `rlvr` JSONL datasets with explicit allowed-label lists and `0`-based `step_index` instructions. Core `twinstep` remains pure-stdlib (`dependencies = []`) on CPU, while optional `twinstep.neural_packing_study` (`pip install -e ".[neural]"`) + `benchmarks/run_protocol_packing_vs_padding.py` benchmarks a PyTorch GPU Protocol Sequence Transformer across Naive Padding vs OBFD Protocol-Boundary Sequence Packing (`protocol_pack_seq_len=1024`).
 - **History**: Initial release `8a17ea1` (`0.1.0`, 29 tests) -> `d598c32` (twin deduplication & wash-cycle rules) -> WAR dependencies, multi-fault/repair evaluation, `stepbot`/`labfill` converters, `TwinStepLean` proofs -> multi-stage well-flow rules, 24-protocol `train`/`val`/`test` split isolation, ProcessBench balanced scoring, 4 public protocol corpora, and zero-leakage learned fault localizer -> optional GPU Protocol Sequence Transformer & `protocol_pack_seq_len` vs naive padding study (`100` tests).
 - **Interoperability**: `twinstep.interop` provides bidirectional converters for **two** sibling formats — [`stepbot`](https://github.com/yaniguan/stepbot) YAML/dicts and [`labfill`](https://github.com/yaniguan/labfill) `0.1 uL` batches — while `autolab_wire.py` exchanges `autolab-wire/v1` JSON packets across the Auto-Lab pipeline.
@@ -88,14 +88,14 @@ $ twinstep generate "examples/*.json" --split test --n 5 --seed 0 -o test_twins.
 Wrote 132 records from 12 protocols to test_twins.jsonl
 
 $ twinstep eval test_twins.jsonl --baseline
-Error detection: 41/72 (56.9%) | balanced: 65.2% | step_index: 29/60 (48.3%)
+Error detection: 32/72 (44.4%) | balanced: 50.0% | step_index: 20/60 (33.3%)
   - clean             :  12/12  (100.0%)
-  - missing_step      :   1/9   (11.1%)
-  - swap_order        :   7/10  (70.0%)
-  - wrong_temperature :   5/12  (41.7%)
+  - missing_step      :   1/10  (10.0%)
+  - swap_order        :   5/10  (50.0%)
+  - wrong_temperature :   0/12  (0.0%)
   - wrong_time        :   2/10  (20.0%)
-  - wrong_unit        :   9/9   (100.0%)
-  - wrong_volume      :   5/10  (50.0%)
+  - wrong_unit        :   8/8   (100.0%)
+  - wrong_volume      :   4/10  (40.0%)
 Ordering: constraints 60/60 (100.0%) | exact 2/60 (3.3%) | pairwise 880/880 (100.0%)
 ```
 
@@ -107,23 +107,27 @@ Reproduce the full 20-seed held-out evaluation (`seeds 0..19`) and public-corpus
 python scripts/fetch_open_protocols.py
 ```
 
+The default `wrong_temperature` injector now swaps in a different temperature from the canonical grid (`temperature_mode="canonical"`, #52), so a corrupted value is plausible on its own. The tables below use this default. The legacy off-grid shift injector (`-40/-25/+25/+60/+85` C) is kept behind `--temperature-mode shift`, and its regenerated numbers are in [`benchmarks/results/frontier_eval_2026_shift.json`](benchmarks/results/frontier_eval_2026_shift.json) and [`benchmarks/results/repair_eval_shift.json`](benchmarks/results/repair_eval_shift.json).
+
 #### 1. Held-Out `test` Split (`12` unseen protocols; `train` = `8` protocols, `0` protocol overlap)
 
 | Verifier (evaluated strictly on `test`) | Seed `0` ED Acc (95% Wilson CI) | Seed `0` Balanced Score | Seed `0` `step_index` | 20-Seed ED `mean +- std` (range) | 20-Seed Balanced `mean +- std` | 20-Seed `step_index` `mean +- std` |
 |---|---|---|---|---|---|---|
-| Stateless Rule Baseline (`twinstep.baseline`) | `41/72` (`56.9%`, `[45.4%, 67.7%]`) | `65.2%` | `29/60` (`48.3%`) | `57.7% +- 4.5%` (`48.6%–63.9%`) | `65.8% +- 5.0%` | `44.2% +- 4.9%` |
-| Graph-Feature Verifier (`learned_stdlib`, trained on `8` `train` protocols) | `58/72` (`80.6%`, `[70.0%, 88.1%]`) | `86.8%` | `44/60` (`73.3%`) | `81.3% +- 4.7%` | `87.3% +- 3.7%` | `70.7% +- 5.6%` |
-| Graph-Feature Verifier (`learned_sklearn`, optional) | `59/72` (`81.9%`, `[71.5%, 89.1%]`) | `87.9%` | `45/60` (`75.0%`) | — | — | — |
-| Graph-Feature Verifier (`learned_lightgbm`, optional) | `52/72` (`72.2%`, `[61.0%, 81.2%]`) | `76.1%` | `41/60` (`68.3%`) | — | — | — |
+| Stateless Rule Baseline (`twinstep.baseline`) | `32/72` (`44.4%`, `[33.5%, 55.9%]`) | `50.0%` | `20/60` (`33.3%`) | `49.1% +- 4.2%` (`43.1%`–`56.9%`) | `55.9% +- 5.2%` | `33.3% +- 4.6%` |
+| Graph-Feature Verifier (`learned_stdlib`, trained on `8` `train` protocols) | `56/72` (`77.8%`, `[66.9%, 85.8%]`) | `72.7%` | `43/60` (`71.7%`) | `79.3% +- 3.7%` | `73.4% +- 1.9%` | `72.0% +- 5.2%` |
+| Graph-Feature Verifier (`learned_sklearn`, optional) | `58/72` (`80.6%`, `[70.0%, 88.0%]`) | `86.8%` | `41/60` (`68.3%`) | — | — | — |
+| Graph-Feature Verifier (`learned_lightgbm`, optional) | `47/72` (`65.3%`, `[53.8%, 75.2%]`) | `65.8%` | `33/60` (`55.0%`) | — | — | — |
 
 #### 2. External Public Wet-Lab Protocol Benchmarks (Zero-Shot Transfer)
 
 | Public Corpus | License & Policy | Evaluated Slice | Rule ED Acc | Learned (`stdlib`) ED Acc | Ordering `constraints` (Pairwise) |
 |---|---|---|---|---|---|
-| **WLP** (`chaitanya2334/WLP-Dataset`) | `MIT` (`training_allowed=True`) | `6` BRAT `.txt`+`.ann` protocols (`36` ED, `30` Ord) | `19/36` (`52.8%`) | `22/36` (`61.1%`) | `5/30` (`16.7%`, pairwise `61.0%`) |
-| **BioProBench** (`YuyangSunshine/bioprobench`) | `CC-BY-NC-4.0` (`eval_only=True`) | `160` `ERR` + `100` `ORD` test items | `122/160` (`76.2%`, bal `0.0%`) | `120/160` (`75.0%`, bal `10.0%`) | `6/100` (`6.0%`, pairwise `50.6%`) |
-| **BioPlanner / BioProt** (`bioplanner/bioplanner`) | `MIT` (`eval_only=True`) | `6` `protocols.io` JSON protocols (`36` ED, `30` Ord) | `25/36` (`69.4%`) | `25/36` (`69.4%`) | `15/30` (`50.0%`, pairwise `65.9%`) |
-| **Opentrons** (`shared-data` v6-v8 + `Opentrons/Protocols`) | `Apache-2.0` (`training_allowed=True`) | `10` JSON protocols (`60` ED, `50` Ord) | `41/60` (`68.3%`) | `42/60` (`70.0%`) | `40/50` (`80.0%`, pairwise `75.2%`) |
+| **WLP** (`chaitanya2334/WLP-Dataset`) | `MIT` (`training_allowed=True`) | `6` BRAT `.txt`+`.ann` protocols (`36` ED, `30` Ord) | `17/36` (`47.2%`) | `20/36` (`55.6%`) | `5/30` (`16.7%`, pairwise `61.0%`) |
+| **BioProBench** (`YuyangSunshine/bioprobench`) | `CC-BY-NC-4.0` (`eval_only=True`) | `160` `ERR` + `100` `ORD` test items | `122/160` (`76.2%`, bal `0.0%`) | `93/160` (`58.1%`, bal `32.3%`) | `6/100` (`6.0%`, pairwise `50.6%`) |
+| **BioPlanner / BioProt** (`bioplanner/bioplanner`) | `MIT` (`eval_only=True`) | `6` `protocols.io` JSON protocols (`36` ED, `30` Ord) | `23/36` (`63.9%`) | `24/36` (`66.7%`) | `15/30` (`50.0%`, pairwise `65.9%`) |
+| **Opentrons** (`shared-data` v6-v8 + `Opentrons/Protocols`) | `Apache-2.0` (`training_allowed=True`) | `10` JSON protocols (`60` ED, `50` Ord) | `35/60` (`58.3%`) | `37/60` (`61.7%`) | `40/50` (`80.0%`, pairwise 75.5%) |
+
+Off-grid shortcut check (#52): the rule "an incubation temperature outside the canonical set is `wrong_temperature`" flags `0/201` `wrong_temperature` twins (recall `0.0`) with `0` false positives on the other `1239` error-detection records across held-out `test` seeds `0..19` under the default canonical mode. Under the legacy shift mode it flags `180/200` (`90.0%`) with `0` false positives, so the earlier `wrong_temperature` detection scores largely measured that grid artefact. After adding assay-context temperature features to the `learned_stdlib` verifier (disagreement with the context-prior temperature, and single-outlier incubation shapes), its held-out balanced score at seed `0` is `72.7%` under the canonical mode, compared with `85.0%` under the legacy shift mode.
 
 #### 3. All-Protocols Naive Padding vs Protocol-Boundary Sequence Packing (`results/protocol_packing_vs_padding_gpu.{json,md}`)
 
@@ -149,17 +153,17 @@ python benchmarks/run_protocol_packing_vs_padding.py --device cuda --epochs 18 -
 
 #### 4. Localize-then-Repair (`benchmarks/results/repair_eval.json`)
 
-`twinstep.repair` adds a reference-blind rule repair head (per-type inverses: DAG reordering for `swap_order`, protocol-modal unit, peer-volume snap, canonical temperature / duration snap; no repair for `missing_step`) and a deterministic `repair_score` (`2` dependency-equivalent, `1` fault undone with secondary drift, `0` otherwise). Reproduce with `python benchmarks/run_repair_eval.py` (seeds `0..4`, 12 held-out `test` protocols):
+`twinstep.repair` adds a reference-blind rule repair head (per-type inverses: DAG reordering for `swap_order`, protocol-modal unit, peer-volume snap, context-prior temperature, duration snap; no repair for `missing_step`) and a deterministic `repair_score` (`2` dependency-equivalent, `1` fault undone with secondary drift, `0` otherwise). Reproduce with `python benchmarks/run_repair_eval.py` (seeds `0..4`, 12 held-out `test` protocols):
 
 | Arm | Seed `0` dep.-equivalent (all `72`) | Seed `0` dep.-equivalent (faulty excl. `missing_step`) | 5-seed mean (faulty excl. `missing_step`) | Seed `0` mean `repair_score` |
 |---|---|---|---|---|
-| Copy input (do nothing) | `12/72` | `0/51` (`0.0%`) | `0.0%` | `0.333` |
-| Oracle (`original_value`) | `72/72` | `51/51` (`100.0%`) | `100.0%` | `2.000` |
-| Gold localization + rule repair | `51/72` | `39/51` (`76.5%`) | `79.5%` | `1.417` |
-| `learned_stdlib` localization + rule repair | `47/72` | `35/51` (`68.6%`) | `68.1%` | `1.306` |
-| Rule baseline localization + rule repair | `35/72` | `23/51` (`45.1%`) | `43.1%` | `0.972` |
+| Copy input (do nothing) | `12/72` | `0/50` (`0.0%`) | `0.0%` | `0.333` |
+| Oracle (`original_value`) | `72/72` | `50/50` (`100.0%`) | `100.0%` | `2.000` |
+| Gold localization + rule repair | `62/72` | `50/50` (`100.0%`) | `97.6%` | `1.722` |
+| `learned_stdlib` localization + rule repair | `46/72` | `38/50` (`76.0%`) | `80.3%` | `1.278` |
+| Rule baseline localization + rule repair | `31/72` | `19/50` (`38.0%`) | `41.0%` | `0.861` |
 
-Per type at seed `0` with gold localization, rule repair restores `swap_order` `10/10`, `wrong_volume` `10/10`, `wrong_unit` `9/9`, `wrong_time` `10/10`, but `wrong_temperature` `0/12`: snapping to the nearest canonical temperature does not invert the injector's `+-25..85 C` shifts.
+Per type at seed `0` with gold localization, rule repair restores `swap_order` `10/10`, `wrong_volume` `10/10`, `wrong_unit` `8/8`, `wrong_time` `10/10`, and `wrong_temperature` `12/12`. The `wrong_temperature` repair now uses a context prior (`twinstep.temperature_prior`): a reagent cue from the transfers since the previous incubation, else the most common temperature among the protocol's other incubations, else `37` C. The rule was picked on `train` + `val` only. With gold localization over seeds `0..4`, it restores `49/54` test `wrong_temperature` twins, against `13/54` for the earlier nearest-canonical snap on the same twins; on `train` + `val` it restores `39/46`, above the `15/46` kill threshold. Under the legacy shift mode the same prior restores `47/53` test twins, against `3/53` for the snap.
 
 `twinstep.assay_families` adds the `dilution_direction_invert` fault family (`python benchmarks/run_assay_family_eval.py`, `benchmarks/results/assay_family_eval.json`), and `twinstep.posttrain` + `scripts/train_rlvr_verifier.py` provide the split-isolated SFT/GRPO data path and verifiable reward for training a model verifier (`benchmarks/results/rlvr_reference_policies.json` holds the stdlib reference-policy rewards).
 

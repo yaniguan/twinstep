@@ -44,6 +44,7 @@ from twinstep.schema import (
     WashStep,
     step_from_dict,
 )
+from twinstep.temperature_prior import context_prior_temperature
 
 ALL_VERIFIER_LABELS: tuple[str, ...] = (
     "clean",
@@ -125,6 +126,7 @@ def _extract_protocol_and_step_features(
             parsed.append(item)
 
     valid_steps = [s for s in parsed if s is not None]
+    valid_pos = {idx: pos for pos, idx in enumerate(i for i, s in enumerate(parsed) if s)}
     n = len(raw_steps)
     default_plate = infer_default_plate(valid_steps) if valid_steps else "plate1"
 
@@ -189,6 +191,12 @@ def _extract_protocol_and_step_features(
     max_unit_flag = 0.0
     max_temp_flag = 0.0
     max_temp_noncanon_dist = 0.0
+    # Assay-context temperature disagreement (on-grid swaps carry no off-grid signal).
+    max_temp_reagent_mismatch = 0.0
+    max_temp_modal_mismatch = 0.0
+    max_temp_fallback_mismatch = 0.0
+    n_temp_reagent_mismatch = 0
+    n_temp_modal_mismatch = 0
     max_time_bound_flag = 0.0
     max_time_sec_flip_score = 0.0
     max_time_scale_score = 0.0
@@ -263,7 +271,20 @@ def _extract_protocol_and_step_features(
                 and bound_hit is not None
                 and bound_hit["label"] == "wrong_temperature"
             )
-            temp_anom = (t_dist / 10.0) + (6.0 if is_temp_bound else 0.0)
+            prior_t, prior_tier = context_prior_temperature(valid_steps, valid_pos[idx])
+            ctx_mismatch = 1.0 if st.temperature != prior_t else 0.0
+            if prior_tier == "reagent":
+                max_temp_reagent_mismatch = max(max_temp_reagent_mismatch, ctx_mismatch)
+                n_temp_reagent_mismatch += int(ctx_mismatch)
+            elif prior_tier == "modal":
+                max_temp_modal_mismatch = max(max_temp_modal_mismatch, ctx_mismatch)
+                n_temp_modal_mismatch += int(ctx_mismatch)
+            else:
+                max_temp_fallback_mismatch = max(max_temp_fallback_mismatch, ctx_mismatch)
+            ctx_weight = {"reagent": 1.5, "modal": 0.8}.get(prior_tier, 0.3)
+            temp_anom = (
+                (t_dist / 10.0) + ctx_weight * ctx_mismatch + (6.0 if is_temp_bound else 0.0)
+            )
             cand_scores["wrong_temperature"].append((idx, temp_anom))
             max_temp_noncanon_dist = max(max_temp_noncanon_dist, t_dist / 25.0)
 
@@ -341,6 +362,20 @@ def _extract_protocol_and_step_features(
                 consec_reads_or_washes = 1.0
                 cand_scores["missing_step"].append((idx + 1, 4.0))
 
+    # Temperature-outlier shape: a single incubation swapped on the canonical grid usually leaves
+    # exactly one incubation off the protocol's majority temperature, and often makes two or more
+    # incubations disagree with the modal prior. Protocols whose incubations legitimately use
+    # several temperatures rarely show that pattern.
+    inc_temps = [s.temperature for s in valid_steps if isinstance(s, IncubateStep)]
+    temp_single_outlier = 0.0
+    if len(inc_temps) >= 2:
+        top_count = Counter(inc_temps).most_common(1)[0][1]
+        temp_single_outlier = 1.0 if len(inc_temps) - top_count == 1 else 0.0
+    temp_modal_mismatch_multi = 1.0 if n_temp_modal_mismatch >= 2 else 0.0
+    temp_modal_mismatch_single_outlier = (
+        1.0 if n_temp_modal_mismatch >= 1 and temp_single_outlier else 0.0
+    )
+
     has_read = 1.0 if any(isinstance(s, ReadStep) for s in valid_steps) else 0.0
     has_inc = 1.0 if any(isinstance(s, IncubateStep) for s in valid_steps) else 0.0
     has_wash = 1.0 if any(isinstance(s, WashStep) for s in valid_steps) else 0.0
@@ -357,6 +392,15 @@ def _extract_protocol_and_step_features(
         max_unit_flag,
         max_temp_flag,
         min(max_temp_noncanon_dist, 2.5),
+        max_temp_reagent_mismatch,
+        max_temp_modal_mismatch,
+        max_temp_fallback_mismatch,
+        min(n_temp_reagent_mismatch, 2) / 2.0,
+        min(n_temp_modal_mismatch, 3) / 3.0,
+        temp_single_outlier,
+        temp_modal_mismatch_multi,
+        temp_modal_mismatch_single_outlier,
+        1.0 if n_temp_reagent_mismatch else 0.0,
         max_time_bound_flag,
         max_time_sec_flip_score,
         max_time_scale_score,

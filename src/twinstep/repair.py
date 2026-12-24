@@ -6,7 +6,10 @@ candidate ``corrupted_steps`` and applies a per-type inverse without seeing the 
 - ``swap_order``: DAG topological reordering (``baseline.predict_order``).
 - ``wrong_unit``: revert the unit to the protocol-modal volume unit.
 - ``wrong_volume``: snap to a volume used elsewhere for the same well pair / reagent / well.
-- ``wrong_temperature``: snap to the nearest canonical incubation temperature.
+- ``wrong_temperature``: context prior (``twinstep.temperature_prior``): a reagent cue from the
+  transfers since the previous incubation, else the protocol's modal incubation temperature,
+  else 37 C. The earlier nearest-canonical snap could not invert the injector and restored
+  only 3/53 gold-localized test twins (seeds 0..4).
 - ``wrong_time``: undo a unit flip or 10x scaling so the duration lands on a canonical value.
 - ``missing_step``: no repair is emitted (the dropped step is not identifiable blind).
 
@@ -26,6 +29,7 @@ from twinstep.baseline import predict_order
 from twinstep.dependencies import canonical_well, infer_default_plate, is_well_ref
 from twinstep.evaluate import _score_repair
 from twinstep.schema import (
+    CANONICAL_TEMPERATURES_C,
     IncubateStep,
     MixStep,
     Step,
@@ -35,8 +39,8 @@ from twinstep.schema import (
     step_from_dict,
     steps_from_list,
 )
+from twinstep.temperature_prior import context_prior_temperature
 
-CANONICAL_TEMPERATURES_C: tuple[float, ...] = (4.0, 25.0, 37.0, 42.0, 50.0, 60.0, 72.0, 95.0)
 CANONICAL_DURATIONS_MIN: tuple[float, ...] = (
     2.0,
     3.0,
@@ -140,6 +144,14 @@ def _repair_unit(steps: Sequence[Step], idx: int) -> str | None:
 
 
 def _repair_temperature(steps: Sequence[Step], idx: int) -> float | None:
+    target = steps[idx]
+    if not isinstance(target, IncubateStep):
+        return None
+    return context_prior_temperature(steps, idx, exclude=target.temperature)[0]
+
+
+def snap_temperature(steps: Sequence[Step], idx: int) -> float | None:
+    """Legacy repair: snap to the nearest other canonical temperature (kept for comparison)."""
     target = steps[idx]
     if not isinstance(target, IncubateStep):
         return None
@@ -381,5 +393,6 @@ __all__ = [
     "oracle_repair_steps",
     "repair_score",
     "rule_repair_steps",
+    "snap_temperature",
     "summarize_repairs",
 ]

@@ -9,6 +9,9 @@ Downloads and SHA-256-fingerprints:
 Evaluates both the stateless rule baseline and the zero-leakage learned DAG fault localizer
 on the 12-protocol held-out ``test`` split (across 20 seeds + 95% Wilson CI) and all 4 public
 corpora, writing compact reproducible results to ``benchmarks/results/frontier_eval_2026.json``.
+
+``--temperature-mode shift`` regenerates the legacy off-grid ``wrong_temperature`` injector and
+writes ``benchmarks/results/frontier_eval_2026_shift.json`` by default.
 """
 
 from __future__ import annotations
@@ -30,7 +33,11 @@ if str(SRC_DIR) not in sys.path:
 
 from twinstep.baseline import predict_record  # noqa: E402
 from twinstep.evaluate import evaluate_records  # noqa: E402
-from twinstep.injectors import generate_dataset  # noqa: E402
+from twinstep.injectors import (  # noqa: E402
+    DEFAULT_TEMPERATURE_MODE,
+    TEMPERATURE_MODES,
+    generate_dataset,
+)
 from twinstep.learned_verifier import train_learned_verifier  # noqa: E402
 from twinstep.open_datasets import (  # noqa: E402
     OPEN_PROTOCOL_CATALOG,
@@ -43,6 +50,7 @@ from twinstep.open_datasets import (  # noqa: E402
     verify_dataset_governance,
 )
 from twinstep.schema import Protocol, load_protocol  # noqa: E402
+from twinstep.temperature_prior import off_grid_shortcut_metrics  # noqa: E402
 
 
 def wilson_95_ci(k: int, n: int) -> tuple[float, float]:
@@ -97,7 +105,12 @@ def _compact_ed_ord(metrics: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]:
+def run_full_evaluation(
+    data_dir: Path,
+    *,
+    fetch: bool = True,
+    temperature_mode: str = DEFAULT_TEMPERATURE_MODE,
+) -> dict[str, Any]:
     """Run held-out test split (20 seeds) and 4-corpus public benchmark evaluations."""
     examples_dir = REPO_ROOT / "examples"
     all_protocols = [load_protocol(p) for p in sorted(examples_dir.glob("*.json"))]
@@ -109,7 +122,13 @@ def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]
         for t_seed in range(6):
             train_pool.extend(
                 generate_dataset(
-                    all_protocols, n_twins=12, seed=t_seed, n_clean=1, n_ordering=0, split="train"
+                    all_protocols,
+                    n_twins=12,
+                    seed=t_seed,
+                    n_clean=1,
+                    n_ordering=0,
+                    split="train",
+                    temperature_mode=temperature_mode,
                 )
             )
 
@@ -135,9 +154,13 @@ def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]
 
     seed0_rule_metrics: dict[str, Any] = {}
     seed0_model_metrics: dict[str, dict[str, Any]] = {}
+    shortcut_recs: list[dict[str, Any]] = []
 
     for seed in range(20):
-        test_recs = generate_dataset(all_protocols, n_twins=5, seed=seed, split="test")
+        test_recs = generate_dataset(
+            all_protocols, n_twins=5, seed=seed, split="test", temperature_mode=temperature_mode
+        )
+        shortcut_recs.extend(test_recs)
         rule_preds = [predict_record(r) for r in test_recs]
         rm = evaluate_records(test_recs, rule_preds, train_records=train_pool)
         assert rm["split_overlap_protocols"] == []
@@ -190,6 +213,8 @@ def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]
             "step_index_mean": round(statistics.mean(learned_seed_step_accs), 4),
             "step_index_std": round(statistics.stdev(learned_seed_step_accs), 4),
         },
+        # Issue #52 guard: "incubation temperature off the canonical grid" as a detector.
+        "seeds_0_to_19_off_grid_temperature_shortcut": off_grid_shortcut_metrics(shortcut_recs),
     }
 
     manifest = fetch_all_sources(data_dir) if fetch else {}
@@ -214,7 +239,12 @@ def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]
                 )
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            wlp_recs = generate_dataset(wlp_protos, n_twins=5, seed=0, split="test")
+            wlp_recs = generate_dataset(wlp_protos,
+                n_twins=5,
+                seed=0,
+                split="test",
+                temperature_mode=temperature_mode,
+            )
         public_eval["wlp"] = {
             "spdx_license": OPEN_PROTOCOL_CATALOG["wlp"].spdx_license,
             "eval_only": OPEN_PROTOCOL_CATALOG["wlp"].eval_only,
@@ -259,7 +289,12 @@ def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]
         ]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            bp_recs = generate_dataset(bp_protos, n_twins=5, seed=0, split="test")
+            bp_recs = generate_dataset(bp_protos,
+                n_twins=5,
+                seed=0,
+                split="test",
+                temperature_mode=temperature_mode,
+            )
         public_eval["bioplanner"] = {
             "spdx_license": OPEN_PROTOCOL_CATALOG["bioplanner"].spdx_license,
             "eval_only": OPEN_PROTOCOL_CATALOG["bioplanner"].eval_only,
@@ -285,7 +320,12 @@ def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]
         ]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            ot_recs = generate_dataset(ot_protos, n_twins=5, seed=0, split="test")
+            ot_recs = generate_dataset(ot_protos,
+                n_twins=5,
+                seed=0,
+                split="test",
+                temperature_mode=temperature_mode,
+            )
         public_eval["opentrons"] = {
             "spdx_license": OPEN_PROTOCOL_CATALOG["opentrons"].spdx_license,
             "eval_only": OPEN_PROTOCOL_CATALOG["opentrons"].eval_only,
@@ -300,6 +340,7 @@ def run_full_evaluation(data_dir: Path, *, fetch: bool = True) -> dict[str, Any]
 
     return {
         "schema_version": "twinstep-frontier-eval/v1",
+        "temperature_mode": temperature_mode,
         "heldout_test_split": heldout_summary,
         "public_corpora": public_eval,
         "downloaded_files": {
@@ -323,8 +364,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        default=REPO_ROOT / "benchmarks" / "results" / "frontier_eval_2026.json",
-        help="Output path for reproducible JSON evaluation metrics.",
+        default=None,
+        help=(
+            "Output path for reproducible JSON evaluation metrics (default: "
+            "benchmarks/results/frontier_eval_2026.json, or frontier_eval_2026_shift.json "
+            "with --temperature-mode shift)."
+        ),
+    )
+    parser.add_argument(
+        "--temperature-mode",
+        choices=TEMPERATURE_MODES,
+        default=DEFAULT_TEMPERATURE_MODE,
+        help="wrong_temperature injector mode ('shift' reproduces the legacy result file).",
     )
     parser.add_argument(
         "--offline",
@@ -332,8 +383,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Skip network fetch and evaluate already-cached files.",
     )
     args = parser.parse_args(argv)
+    if args.output is None:
+        suffix = "" if args.temperature_mode == DEFAULT_TEMPERATURE_MODE else "_shift"
+        args.output = REPO_ROOT / "benchmarks" / "results" / f"frontier_eval_2026{suffix}.json"
 
-    summary = run_full_evaluation(args.data_dir, fetch=not args.offline)
+    summary = run_full_evaluation(
+        args.data_dir, fetch=not args.offline, temperature_mode=args.temperature_mode
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"Wrote frontier benchmark summary to {args.output}")

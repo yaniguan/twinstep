@@ -18,6 +18,7 @@ from twinstep.dependencies import (
     is_well_ref,
 )
 from twinstep.schema import (
+    CANONICAL_TEMPERATURES_C,
     IncubateStep,
     MixStep,
     Protocol,
@@ -46,6 +47,16 @@ DIFFICULTY_FILTERS: tuple[str, ...] = (
     "hard",
     "hard_saboteur",
 )
+
+# ``wrong_temperature`` value modes. ``canonical`` (default) swaps the incubation temperature
+# for a different value on the canonical grid (for example 37 -> 4 C or 25 -> 37 C), so the
+# corrupted value is plausible in isolation. ``shift`` is the legacy mode that adds one of
+# -40/-25/+25/+60/+85 C; it mostly lands off the grid, which makes "temperature not in the
+# canonical set" a near-perfect detection shortcut. Keep ``shift`` only to reproduce earlier
+# result files.
+TEMPERATURE_MODES: tuple[str, ...] = ("canonical", "shift")
+DEFAULT_TEMPERATURE_MODE = "canonical"
+LEGACY_TEMPERATURE_SHIFTS_C: tuple[float, ...] = (-40.0, -25.0, 25.0, 60.0, 85.0)
 
 # Draws per twin before an error type is treated as out of distinct outputs.
 MAX_DRAW_ATTEMPTS = 50
@@ -238,10 +249,25 @@ def _mutate_volume(target: TransferStep | MixStep | WashStep, rng: random.Random
     return 10.0 if target.volume != 10.0 else 100.0
 
 
-def _mutate_temperature(target: IncubateStep, rng: random.Random) -> float:
+def _check_temperature_mode(temperature_mode: str) -> None:
+    if temperature_mode not in TEMPERATURE_MODES:
+        raise ValueError(
+            f"unsupported temperature_mode {temperature_mode!r}; expected one of "
+            f"{TEMPERATURE_MODES}"
+        )
+
+
+def _mutate_temperature(
+    target: IncubateStep,
+    rng: random.Random,
+    temperature_mode: str = DEFAULT_TEMPERATURE_MODE,
+) -> float:
+    _check_temperature_mode(temperature_mode)
+    if temperature_mode == "canonical":
+        return rng.choice([t for t in CANONICAL_TEMPERATURES_C if t != target.temperature])
     candidates = [
         _clean_float(target.temperature + delta)
-        for delta in (-40.0, -25.0, 25.0, 60.0, 85.0)
+        for delta in LEGACY_TEMPERATURE_SHIFTS_C
         if _clean_float(target.temperature + delta) != target.temperature
         and _clean_float(target.temperature + delta) > -273.15
     ]
@@ -276,10 +302,17 @@ def inject_error(
     error_type: str,
     rng: random.Random,
     record_id: str = "",
+    *,
+    temperature_mode: str = DEFAULT_TEMPERATURE_MODE,
 ) -> TwinRecord:
-    """Inject a single typed error into a protocol and return a verified TwinRecord."""
+    """Inject a single typed error into a protocol and return a verified TwinRecord.
+
+    ``temperature_mode`` selects the ``wrong_temperature`` value draw (see
+    ``TEMPERATURE_MODES``).
+    """
     if error_type not in ERROR_TYPES:
         raise ValueError(f"unknown error_type: {error_type!r}")
+    _check_temperature_mode(temperature_mode)
 
     steps = list(protocol.steps)
     correct_dicts = steps_to_dicts(steps)
@@ -348,7 +381,7 @@ def inject_error(
         step_index = rng.choice(indices)
         target = steps[step_index]
         assert isinstance(target, IncubateStep)
-        new_temp = _mutate_temperature(target, rng)
+        new_temp = _mutate_temperature(target, rng, temperature_mode)
         mutated[step_index] = replace(target, temperature=new_temp)
         original_value = target.temperature
         new_value = new_temp
@@ -423,10 +456,13 @@ def inject_k_errors(
     k: int,
     rng: random.Random,
     record_id: str = "",
+    *,
+    temperature_mode: str = DEFAULT_TEMPERATURE_MODE,
 ) -> MultiTwinRecord:
     """Inject ``k`` non-overlapping step mutations into ``protocol``."""
     if k < 1:
         raise ValueError(f"k must be >= 1, got {k}")
+    _check_temperature_mode(temperature_mode)
     steps = list(protocol.steps)
     n = len(steps)
     if n < k:
@@ -518,7 +554,7 @@ def inject_k_errors(
                 idx = rng.choice(avail_inc)
                 t_inc = steps[idx]
                 assert isinstance(t_inc, IncubateStep)
-                nt = _mutate_temperature(t_inc, rng)
+                nt = _mutate_temperature(t_inc, rng, temperature_mode)
                 mutated[idx] = replace(t_inc, temperature=nt)
                 used.add(idx)
                 primary_orig.add(idx)
@@ -1147,8 +1183,12 @@ def generate_dataset(
     difficulty: str = "all",
     include_saboteurs: bool = False,
     split: str = "all",
+    temperature_mode: str = DEFAULT_TEMPERATURE_MODE,
 ) -> list[dict[str, Any]]:
     """Generate deterministic error-detection twins, clean negatives, and ordering records.
+
+    ``temperature_mode="shift"`` reproduces datasets (and result files) generated before the
+    canonical-grid ``wrong_temperature`` draw became the default.
 
     Twins within a protocol have distinct ``corrupted_steps``. An error type that yields
     no new output after ``MAX_DRAW_ATTEMPTS`` draws is dropped with a warning, so fewer than
@@ -1159,6 +1199,7 @@ def generate_dataset(
         raise ValueError("n_twins and n_clean must be non-negative")
     if k_errors < 1:
         raise ValueError("k_errors must be >= 1")
+    _check_temperature_mode(temperature_mode)
     if difficulty not in DIFFICULTY_FILTERS:
         raise ValueError(
             f"unsupported difficulty {difficulty!r}; expected one of {DIFFICULTY_FILTERS}"
@@ -1200,6 +1241,7 @@ def generate_dataset(
                             err_type,
                             rng,
                             record_id=f"{protocol.protocol_id}:twin:{len(twins)}",
+                            temperature_mode=temperature_mode,
                         )
                         key = _steps_key(twin.corrupted_steps)
                         if key not in seen:
@@ -1233,6 +1275,7 @@ def generate_dataset(
                         k_errors,
                         rng,
                         record_id=f"{protocol.protocol_id}:multi:{len(multi_twins)}",
+                        temperature_mode=temperature_mode,
                     )
                     key = _steps_key(mtwin.corrupted_steps)
                     if key not in seen:
