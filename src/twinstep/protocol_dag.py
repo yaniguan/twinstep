@@ -1289,7 +1289,10 @@ _VAGUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "vague_volume",
         re.compile(
             r"\b(?:a\s+splash(?:\s+of)?|splash\s+of|a\s+few\s+drops(?:\s+of)?|"
-            r"a\s+drop\s+of|a\s+bit\s+of|a\s+pinch\s+of|some\s+(?:buffer|reagent|pbs|water|"
+            r"a\s+drop\s+of|a\s+bit\s+of|a\s+pinch(?:\s+of)?|a\s+dash(?:\s+of)?|"
+            r"a\s+scoop(?:\s+of)?|a\s+spatula\s+tip(?:\s+of)?|to\s+taste|as\s+(?:needed|required)|"
+            r"q\.?s\.?|unmeasured|enough\s+to\s+(?:cover|submerge)|"
+            r"some\s+(?:buffer|reagent|pbs|water|"
             r"enzyme|substrate|media|acid|dye|liquid|solution)|generous\s+amount|"
             r"several\s+(?:ul|ml|drops))\b",
             re.IGNORECASE,
