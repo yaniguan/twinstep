@@ -33,6 +33,9 @@ VALID_READ_MODES: tuple[str, ...] = (
     "od600",
     "plate_reader",
 )
+# Incubation temperatures used by the bundled assays (cold, room temperature, physiological,
+# reverse transcription, isothermal assembly, annealing, extension, denaturation).
+CANONICAL_TEMPERATURES_C: tuple[float, ...] = (4.0, 25.0, 37.0, 42.0, 50.0, 60.0, 72.0, 95.0)
 _OPTIONAL_WAVELENGTH_MODES = frozenset({"luminescence", "imaging", "od600", "plate_reader"})
 
 _EXTERNAL_PREFIXES = ("reservoir", "stock", "trough", "waste")

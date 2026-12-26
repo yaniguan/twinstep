@@ -31,6 +31,7 @@ from twinstep.fuzzy_lean_ir import (
 from twinstep.injectors import (
     DIFFICULTY_FILTERS,
     ERROR_TYPES,
+    TEMPERATURE_MODES,
     MultiTwinRecord,
     OrderingRecord,
     TwinRecord,
@@ -104,6 +105,7 @@ __all__ = [
     "ProtocolSequenceTransformerVerifier",
     "ReadStep",
     "SPLIT_FILTERS",
+    "TEMPERATURE_MODES",
     "TWIN_FUZZY_LEXICON",
     "TransferStep",
     "TwinDriftReport",

@@ -13,7 +13,12 @@ from typing import Any, TextIO
 from twinstep.baseline import predict_record
 from twinstep.evaluate import evaluate_records, format_evaluation_report
 from twinstep.formats import EXPORT_FORMATS, format_records
-from twinstep.injectors import DIFFICULTY_FILTERS, generate_dataset
+from twinstep.injectors import (
+    DEFAULT_TEMPERATURE_MODE,
+    DIFFICULTY_FILTERS,
+    TEMPERATURE_MODES,
+    generate_dataset,
+)
 from twinstep.schema import load_protocol
 from twinstep.splits import SPLIT_FILTERS, assign_protocol_split
 
@@ -85,6 +90,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         difficulty=args.difficulty,
         include_saboteurs=bool(args.include_saboteurs),
         split=args.split,
+        temperature_mode=args.temperature_mode,
     )
     records = format_records(raw_records, fmt=args.format, blind_eval=bool(args.blind_eval))
     out_path = Path(args.output) if args.output and args.output != "-" else None
@@ -203,6 +209,16 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=1,
         help="Number of non-overlapping errors per twin (default: 1).",
+    )
+    gen.add_argument(
+        "--temperature-mode",
+        choices=TEMPERATURE_MODES,
+        default=DEFAULT_TEMPERATURE_MODE,
+        help=(
+            "wrong_temperature draw: 'canonical' swaps to another canonical incubation "
+            "temperature; 'shift' is the legacy off-grid shift used by earlier result files "
+            f"(default: {DEFAULT_TEMPERATURE_MODE})."
+        ),
     )
     gen.add_argument(
         "--split",

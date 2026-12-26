@@ -171,21 +171,27 @@ def test_generate_dataset_has_unique_twins_and_one_clean_per_protocol() -> None:
     assert sorted(rec["protocol_id"] for rec in clean) == sorted(p.protocol_id for p in protocols)
 
 
-def test_generate_dataset_retires_exhausted_error_types() -> None:
-    # One incubate step: wrong_time has 3 outputs (unit, 10x, 0.1x) and wrong_temperature has 5.
+@pytest.mark.parametrize(("temperature_mode", "n_temp"), [("canonical", 7), ("shift", 5)])
+def test_generate_dataset_retires_exhausted_error_types(
+    temperature_mode: str, n_temp: int
+) -> None:
+    # One incubate step: wrong_time has 3 outputs (unit, 10x, 0.1x); wrong_temperature has
+    # 7 (other canonical temperatures) or 5 (legacy shifts).
     proto = Protocol(
         protocol_id="tiny",
         steps=(IncubateStep(plate="plate1", temperature=37, time=30, time_unit="min"),),
     )
     with pytest.warns(UserWarning) as caught:
-        records = generate_dataset([proto], n_twins=20, seed=0, n_clean=0)
+        records = generate_dataset(
+            [proto], n_twins=20, seed=0, n_clean=0, temperature_mode=temperature_mode
+        )
     messages = [str(w.message) for w in caught]
     assert sum("no longer drawing" in m for m in messages) == 2
-    assert any("only 8 distinct twins" in m for m in messages)
+    assert any(f"only {3 + n_temp} distinct twins" in m for m in messages)
     labels = [rec["label"] for rec in records]
     assert labels.count("wrong_time") == 3
-    assert labels.count("wrong_temperature") == 5
-    assert len(records) == 8
+    assert labels.count("wrong_temperature") == n_temp
+    assert len(records) == 3 + n_temp
 
 
 # Issue #12: _clean_float boundary guards for near-0 durations & cryogenic temperatures
@@ -201,6 +207,8 @@ def test_boundary_float_rounding_in_time_temperature_and_volume() -> None:
     for _ in range(30):
         t_temp = inject_error(cryo_proto, "wrong_temperature", rng)
         assert t_temp.corrupted_steps[1]["temperature"] > -273.15
+        t_shift = inject_error(cryo_proto, "wrong_temperature", rng, temperature_mode="shift")
+        assert t_shift.corrupted_steps[1]["temperature"] > -273.15
         t_time = inject_error(cryo_proto, "wrong_time", rng)
         assert t_time.corrupted_steps[1]["time"] > 0
         t_vol = inject_error(cryo_proto, "wrong_volume", rng)

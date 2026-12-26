@@ -1,0 +1,283 @@
+{
+  "schema_version": "twinstep-frontier-eval/v1",
+  "temperature_mode": "shift",
+  "heldout_test_split": {
+    "split": "test",
+    "test_protocol_count": 12,
+    "train_protocol_count": 8,
+    "val_protocol_count": 4,
+    "train_test_overlap_count": 0,
+    "seed_0": {
+      "rule_baseline": {
+        "protocol_count": 12,
+        "ed_correct": 41,
+        "ed_total": 72,
+        "ed_accuracy": 0.5694,
+        "ed_wilson_95_ci": [
+          0.4544,
+          0.6774
+        ],
+        "ed_balanced_accuracy": 0.6517,
+        "step_index_correct": 29,
+        "step_index_total": 60,
+        "step_index_accuracy": 0.4833,
+        "ord_constraints_satisfied": 60,
+        "ord_total": 60,
+        "ord_constraint_accuracy": 1.0,
+        "ord_pairwise_accuracy": 1.0
+      },
+      "learned_stdlib": {
+        "protocol_count": 12,
+        "ed_correct": 62,
+        "ed_total": 72,
+        "ed_accuracy": 0.8611,
+        "ed_wilson_95_ci": [
+          0.7629,
+          0.9228
+        ],
+        "ed_balanced_accuracy": 0.8497,
+        "step_index_correct": 49,
+        "step_index_total": 60,
+        "step_index_accuracy": 0.8167,
+        "ord_constraints_satisfied": 60,
+        "ord_total": 60,
+        "ord_constraint_accuracy": 1.0,
+        "ord_pairwise_accuracy": 1.0
+      },
+      "learned_sklearn": {
+        "protocol_count": 12,
+        "ed_correct": 63,
+        "ed_total": 72,
+        "ed_accuracy": 0.875,
+        "ed_wilson_95_ci": [
+          0.7792,
+          0.9328
+        ],
+        "ed_balanced_accuracy": 0.9189,
+        "step_index_correct": 48,
+        "step_index_total": 60,
+        "step_index_accuracy": 0.8,
+        "ord_constraints_satisfied": 60,
+        "ord_total": 60,
+        "ord_constraint_accuracy": 1.0,
+        "ord_pairwise_accuracy": 1.0
+      },
+      "learned_lightgbm": {
+        "protocol_count": 12,
+        "ed_correct": 52,
+        "ed_total": 72,
+        "ed_accuracy": 0.7222,
+        "ed_wilson_95_ci": [
+          0.6095,
+          0.8124
+        ],
+        "ed_balanced_accuracy": 0.733,
+        "step_index_correct": 41,
+        "step_index_total": 60,
+        "step_index_accuracy": 0.6833,
+        "ord_constraints_satisfied": 60,
+        "ord_total": 60,
+        "ord_constraint_accuracy": 1.0,
+        "ord_pairwise_accuracy": 1.0
+      }
+    },
+    "seeds_0_to_19_rule_baseline": {
+      "ed_accuracy_mean": 0.5771,
+      "ed_accuracy_std": 0.0454,
+      "ed_accuracy_min": 0.4861,
+      "ed_accuracy_max": 0.6389,
+      "ed_balanced_mean": 0.6582,
+      "ed_balanced_std": 0.0496,
+      "step_index_mean": 0.4417,
+      "step_index_std": 0.0494,
+      "ord_constraint_mean": 1.0,
+      "ord_constraint_std": 0.0
+    },
+    "seeds_0_to_19_learned_stdlib": {
+      "ed_accuracy_mean": 0.8313,
+      "ed_accuracy_std": 0.0394,
+      "ed_balanced_mean": 0.8314,
+      "ed_balanced_std": 0.024,
+      "step_index_mean": 0.7608,
+      "step_index_std": 0.0502
+    },
+    "seeds_0_to_19_off_grid_temperature_shortcut": {
+      "wrong_temperature_hits": 180,
+      "wrong_temperature_total": 200,
+      "wrong_temperature_recall": 0.9,
+      "false_positives": 0,
+      "other_records": 1240,
+      "precision": 1.0
+    }
+  },
+  "public_corpora": {
+    "wlp": {
+      "spdx_license": "MIT",
+      "eval_only": false,
+      "protocols_parsed": 6,
+      "rule_baseline": {
+        "protocol_count": 6,
+        "ed_correct": 19,
+        "ed_total": 36,
+        "ed_accuracy": 0.5278,
+        "ed_wilson_95_ci": [
+          0.3701,
+          0.6801
+        ],
+        "ed_balanced_accuracy": 0.5983,
+        "step_index_correct": 12,
+        "step_index_total": 30,
+        "step_index_accuracy": 0.4,
+        "ord_constraints_satisfied": 5,
+        "ord_total": 30,
+        "ord_constraint_accuracy": 0.1667,
+        "ord_pairwise_accuracy": 0.6099
+      },
+      "learned_stdlib": {
+        "protocol_count": 6,
+        "ed_correct": 23,
+        "ed_total": 36,
+        "ed_accuracy": 0.6389,
+        "ed_wilson_95_ci": [
+          0.4758,
+          0.7752
+        ],
+        "ed_balanced_accuracy": 0.4516,
+        "step_index_correct": 18,
+        "step_index_total": 30,
+        "step_index_accuracy": 0.6,
+        "ord_constraints_satisfied": 5,
+        "ord_total": 30,
+        "ord_constraint_accuracy": 0.1667,
+        "ord_pairwise_accuracy": 0.6099
+      }
+    },
+    "bioprobench": {
+      "spdx_license": "CC-BY-NC-4.0",
+      "eval_only": true,
+      "raw_err_count": 1200,
+      "raw_ord_count": 1161,
+      "lowered_err_records": 160,
+      "lowered_ord_records": 100,
+      "rule_baseline": {
+        "protocol_count": 260,
+        "ed_correct": 122,
+        "ed_total": 160,
+        "ed_accuracy": 0.7625,
+        "ed_wilson_95_ci": [
+          0.6909,
+          0.8218
+        ],
+        "ed_balanced_accuracy": 0.0,
+        "step_index_correct": 0,
+        "step_index_total": 38,
+        "step_index_accuracy": 0.0,
+        "ord_constraints_satisfied": 6,
+        "ord_total": 100,
+        "ord_constraint_accuracy": 0.06,
+        "ord_pairwise_accuracy": 0.5065
+      },
+      "learned_stdlib": {
+        "protocol_count": 260,
+        "ed_correct": 121,
+        "ed_total": 160,
+        "ed_accuracy": 0.7562,
+        "ed_wilson_95_ci": [
+          0.6842,
+          0.8163
+        ],
+        "ed_balanced_accuracy": 0.146,
+        "step_index_correct": 3,
+        "step_index_total": 38,
+        "step_index_accuracy": 0.0789,
+        "ord_constraints_satisfied": 6,
+        "ord_total": 100,
+        "ord_constraint_accuracy": 0.06,
+        "ord_pairwise_accuracy": 0.5065
+      }
+    },
+    "bioplanner": {
+      "spdx_license": "MIT",
+      "eval_only": true,
+      "protocols_parsed": 6,
+      "rule_baseline": {
+        "protocol_count": 6,
+        "ed_correct": 25,
+        "ed_total": 36,
+        "ed_accuracy": 0.6944,
+        "ed_wilson_95_ci": [
+          0.5314,
+          0.82
+        ],
+        "ed_balanced_accuracy": 0.7755,
+        "step_index_correct": 17,
+        "step_index_total": 30,
+        "step_index_accuracy": 0.5667,
+        "ord_constraints_satisfied": 15,
+        "ord_total": 30,
+        "ord_constraint_accuracy": 0.5,
+        "ord_pairwise_accuracy": 0.6591
+      },
+      "learned_stdlib": {
+        "protocol_count": 6,
+        "ed_correct": 25,
+        "ed_total": 36,
+        "ed_accuracy": 0.6944,
+        "ed_wilson_95_ci": [
+          0.5314,
+          0.82
+        ],
+        "ed_balanced_accuracy": 0.5946,
+        "step_index_correct": 18,
+        "step_index_total": 30,
+        "step_index_accuracy": 0.6,
+        "ord_constraints_satisfied": 15,
+        "ord_total": 30,
+        "ord_constraint_accuracy": 0.5,
+        "ord_pairwise_accuracy": 0.6591
+      }
+    },
+    "opentrons": {
+      "spdx_license": "Apache-2.0",
+      "eval_only": false,
+      "protocols_parsed": 10,
+      "rule_baseline": {
+        "protocol_count": 10,
+        "ed_correct": 41,
+        "ed_total": 60,
+        "ed_accuracy": 0.6833,
+        "ed_wilson_95_ci": [
+          0.5577,
+          0.7869
+        ],
+        "ed_balanced_accuracy": 0.7481,
+        "step_index_correct": 32,
+        "step_index_total": 50,
+        "step_index_accuracy": 0.64,
+        "ord_constraints_satisfied": 40,
+        "ord_total": 50,
+        "ord_constraint_accuracy": 0.8,
+        "ord_pairwise_accuracy": 0.7521
+      },
+      "learned_stdlib": {
+        "protocol_count": 10,
+        "ed_correct": 40,
+        "ed_total": 60,
+        "ed_accuracy": 0.6667,
+        "ed_wilson_95_ci": [
+          0.5406,
+          0.7727
+        ],
+        "ed_balanced_accuracy": 0.6375,
+        "step_index_correct": 32,
+        "step_index_total": 50,
+        "step_index_accuracy": 0.64,
+        "ord_constraints_satisfied": 40,
+        "ord_total": 50,
+        "ord_constraint_accuracy": 0.8,
+        "ord_pairwise_accuracy": 0.7521
+      }
+    }
+  },
+  "downloaded_files": {}
+}

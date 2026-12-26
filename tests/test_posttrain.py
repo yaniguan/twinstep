@@ -76,8 +76,9 @@ def test_verifiable_reward_components(data: dict) -> None:  # type: ignore[type-
 
 def test_reference_policy_scoring_and_verdict(data: dict) -> None:  # type: ignore[type-arg]
     res = score_policy(VerifierPolicy(predict_record), data["rlvr_test"])
-    assert (res["ed_correct"], res["ed_total"]) == (41, 72)
-    assert (res["step_index_correct"], res["step_index_total"]) == (29, 60)
+    # Default canonical-grid wrong_temperature injector (#52).
+    assert (res["ed_correct"], res["ed_total"]) == (32, 72)
+    assert (res["step_index_correct"], res["step_index_total"]) == (20, 60)
     lo, hi = res["ed_ci95"]
     assert lo <= res["ed_accuracy"] <= hi
     assert trained_verifier_verdict([res])["verdict"] == "insufficient_seeds"

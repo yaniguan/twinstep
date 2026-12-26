@@ -102,5 +102,6 @@ def test_committed_repair_results_match_seed0_rerun() -> None:
     fresh = run([0])
     assert fresh["per_seed"]["0"] == committed["per_seed"]["0"]
     loc = fresh["per_seed"]["0"]["learned_stdlib_localization"]
-    assert (loc["ed_correct"], loc["step_index_correct"]) == (58, 44)
+    # Default canonical-grid wrong_temperature injector (#52).
+    assert (loc["ed_correct"], loc["step_index_correct"]) == (56, 43)
     assert fresh["per_seed"]["0"]["copy_input"]["all"]["equivalent"] == 12
